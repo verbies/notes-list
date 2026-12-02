@@ -1,0 +1,71 @@
+name: Build IPA
+
+# Runs when the iPhone app code changes, or by hand from the Actions tab.
+# Web-only changes (the web/ folder) don't need a new IPA: the app loads the site from Vercel.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ipa.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build app (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Notes.xcodeproj \
+            -scheme Notes \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 40
+
+      - name: Package IPA
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Notes.app Payload/
+          zip -qry Notes.ipa Payload
+          ls -lh Notes.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Notes-ipa
+          path: ios/Notes.ipa
+          retention-days: 30
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" ios/Notes.ipa \
+            --title "Notes for iPhone, build ${{ github.run_number }}" \
+            --notes "Unsigned IPA for sideloading (AltStore, Sideloadly, or similar re-sign it on install). The app loads https://notes-app-vercel-chi.vercel.app/ so site updates arrive without a new IPA." \
+            --latest
