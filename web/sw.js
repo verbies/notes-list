@@ -1,5 +1,5 @@
 /* Keeps the app working offline. Pages load fresh when online and fall back to the saved copy when not. */
-const CACHE = 'notes-v4';
+const CACHE = 'notes-v5';
 const CORE = ['/', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/vendor/icons.css'];
 
 self.addEventListener('install', e => {
@@ -41,7 +41,7 @@ self.addEventListener('fetch', e => {
 
   // Icons, fonts and other files: saved copy first, then the network
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
+    caches.match(req).then(hit => hit || fetch(req).then(res => {
       if (res.ok) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy));

@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="vendor/icons.css">
+<link rel="stylesheet" href="vendor/icons.css?v=5">
 <title>Notes</title>
 <style>
 html,body{margin:0;min-height:100%;background:#101113;overscroll-behavior:none}
@@ -31,6 +31,11 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .sbar span:last-child{display:flex;gap:5px;font-size:17px}
 .hind{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:rgba(255,255,255,.55);z-index:50;pointer-events:none;display:none}
 .sim .sbar{display:flex}
+.topblur{position:absolute;left:0;right:0;top:0;height:calc(var(--sat)*1.45);z-index:15;pointer-events:none;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 88%,transparent),color-mix(in srgb,var(--bg) 50%,transparent) 70%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.kb{--sab:0px}
+.kb .tabs,.kb .fab,.kb .pact{display:none}
+.kb .scr{padding-bottom:14px}
+.kb #pad{min-height:0}
 .sim .hind{display:block}
 .trk{display:flex;width:400%;height:100%;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
 .scr{width:25%;height:100%;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;padding:calc(14px + var(--sat)) 14px calc(112px + var(--sab));scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
@@ -74,6 +79,14 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .tc.ov{color:var(--warn)}
 .dn .t{color:var(--tx3);text-decoration:line-through}
 .dn .b,.dn .m,.dn .tc{color:var(--tx3)}
+.bd{display:inline-block;width:calc(15px*var(--fz));height:calc(15px*var(--fz));fill:var(--ac);vertical-align:-.15em;margin-left:6px}
+.bd+.bd{margin-left:4px}
+.dn .bd{fill:var(--tx3)}
+.bdl{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:6px 14px 14px;font-size:13px;color:var(--tx2)}
+.bdl div{display:flex;align-items:center;gap:8px;min-width:0}
+.bdl .bd{margin:0;width:17px;height:17px;flex:none}
+.rowc{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px}
+.ln .rowc .seg button{flex:1}
 .ln .chk{width:26px;height:26px;border-radius:50%;border:1.75px solid var(--tx3)!important;display:grid;place-items:center;color:var(--bg);font-size:15px;transition:background .2s,border-color .2s,transform .15s}
 .chk i{transform:scale(0);transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
 .ln .chk.on{background:var(--ac);border-color:var(--ac)!important}
@@ -86,8 +99,9 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .ln .fab:active{transform:scale(.9)}
 .ln .fab.off{transform:scale(0);opacity:0;pointer-events:none}
 .tabs{position:absolute;left:0;right:0;bottom:0;padding:6px 0 max(10px,var(--sab));background:var(--bg);border-top:.5px solid rgba(255,255,255,.07);display:grid;grid-template-columns:repeat(4,1fr);z-index:5;transition:background .3s}
-.ln .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--tx3);font-size:11px;height:50px;transition:color .2s}
-.tab i{font-size:24px}
+.ln .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--tx3);font-size:11px;height:50px;transition:color .2s;min-width:0}
+.ln .tab i{display:block;width:100%;font-size:24px;line-height:1;text-align:center}
+.ln .tab span{display:block;width:100%;text-align:center;line-height:1.15}
 .ln .tab.on{color:var(--tx)}
 .nolab .tab span{display:none}
 .grp{background:var(--card);border-radius:var(--r);overflow:hidden}
@@ -113,7 +127,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .dial.drag span{transform:scale(1.06);color:var(--ac)}
 .dial small{color:var(--tx2);font-size:13px}
 .hint{text-align:center;color:var(--tx3);font-size:12px;margin:8px 0 14px}
-.ln .cta{position:sticky;bottom:calc(78px + var(--sab));width:100%;height:54px;border-radius:16px;background:var(--ac);color:#0f1012;font-size:16px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px;z-index:2}
+.ln .cta{position:relative;width:100%;height:54px;border-radius:16px;background:var(--ac);color:#0f1012;font-size:16px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px;z-index:2}
 .ln .cta:active{transform:scale(.98)}
 .stp{display:flex;align-items:center;gap:6px}
 .ln .stp button{width:34px;height:30px;border-radius:8px;background:var(--card2);font-size:18px}
@@ -125,7 +139,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .sw8 i{width:16px;height:16px;border-radius:50%;border:3px solid}
 .ck{color:var(--ac);font-size:20px;opacity:0}
 .th.on .ck,.ap.on .ck{opacity:1}
-.acr{display:flex;gap:14px;padding:14px;flex-wrap:wrap}
+.acr{display:flex;gap:12px;padding:14px;flex-wrap:wrap}
 .ln .acr button{width:30px;height:30px;border-radius:50%;transition:box-shadow .2s}
 .ln .acr button.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--tx)}
 .acr .tcd{display:grid;place-items:center;font-size:15px;color:var(--bg)}
@@ -173,7 +187,15 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .ln .sbody .chip{background:var(--card2)}
 .ln .sbody .chip.on{background:var(--tx)}
 .cl{flex:none;display:grid;place-items:center;color:var(--tx3);font-size:18px;padding-right:2px}
-.ln .eDt{background:var(--card2);border-radius:10px;height:44px;padding:0 12px;font-size:16px}
+.whl{position:relative;height:220px;display:flex;margin:2px -6px 0;-webkit-mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(transparent,#000 24%,#000 76%,transparent)}
+.wsel{position:absolute;left:0;right:0;top:90px;height:40px;border-radius:11px;background:var(--card2);pointer-events:none}
+.wcol{position:relative;height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;padding:90px 0;perspective:420px;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.wcol::-webkit-scrollbar{display:none}
+.wd{flex:1.55}.wh{flex:1}.wm{flex:.75}
+.wi{height:40px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:21px;color:var(--tx2);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;backface-visibility:hidden}
+.wi.on{color:var(--tx)}
+.wd .wi{justify-content:flex-end;padding-right:14px}
+.wm .wi{justify-content:flex-start;padding-left:16px}
 .ln .sbody .row{background:var(--card2);border-radius:12px}
 .ln .del{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--bad);padding:12px;font-size:15px}
 .svs .grp{background:var(--card2);margin:10px 14px 0}
@@ -243,13 +265,29 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 </style>
 </head>
 <body>
+<!--BADGES-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="bd-charge" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M7.30 9.31L6.50 14.13L6.51 14.25L6.57 14.35L6.66 14.42L6.78 14.45L6.92 14.43L7.03 14.34L12.63 6.98L12.69 6.85L12.69 6.73L12.64 6.63L12.53 6.53L12.42 6.50L8.70 6.50L9.42 1.83L9.37 1.64L9.20 1.52L9.03 1.53L8.89 1.63L3.37 8.82L3.31 8.98L3.32 9.09L3.38 9.19L3.47 9.27L3.58 9.30Z"/></symbol>
+<symbol id="bd-shower" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M12.97 2.73L13.20 2.65L13.40 2.50L13.55 2.30L13.65 1.98L13.63 1.73L13.51 1.43L13.27 1.19L13.05 1.09L12.80 1.05L8.00 1.05L7.67 1.11L7.46 1.24L7.34 1.36L7.25 1.50L7.17 1.73L7.15 3.40L6.48 3.62L5.87 3.93L5.26 4.33L4.65 4.80L3.73 5.65L2.51 6.93L2.24 7.24L2.21 7.33L2.23 7.45L2.33 7.56L2.46 7.60L13.63 7.58L13.71 7.53L13.77 7.43L13.78 7.31L13.74 7.20L12.58 5.96L11.66 5.07L10.75 4.33L10.14 3.94L9.52 3.62L8.85 3.40L8.85 2.75ZM3.65 11.03L3.43 11.27L3.34 11.45L3.28 11.65L3.26 11.85L3.28 12.06L3.34 12.25L3.43 12.43L3.56 12.59L3.72 12.72L3.90 12.82L4.10 12.88L4.30 12.90L4.50 12.88L4.70 12.82L4.88 12.72L5.04 12.59L5.22 12.34L5.32 12.06L5.34 11.75L5.30 11.55L5.17 11.27L4.95 11.03L4.30 9.68ZM10.89 11.19L10.78 11.36L10.70 11.55L10.66 11.75L10.66 11.95L10.70 12.16L10.78 12.34L10.89 12.51L11.04 12.66L11.21 12.77L11.40 12.85L11.60 12.89L11.80 12.89L12.00 12.85L12.19 12.77L12.36 12.66L12.51 12.51L12.66 12.25L12.72 12.06L12.74 11.85L12.70 11.55L12.57 11.27L12.35 11.03L11.70 9.68L11.05 11.03ZM7.19 12.39L7.08 12.56L7.00 12.75L6.96 12.95L6.96 13.15L7.00 13.36L7.08 13.54L7.19 13.71L7.34 13.86L7.51 13.97L7.70 14.05L7.90 14.09L8.10 14.09L8.30 14.05L8.49 13.97L8.66 13.86L8.81 13.71L8.96 13.45L9.02 13.26L9.04 13.05L9.00 12.75L8.87 12.47L8.65 12.23L8.00 10.88L7.35 12.23Z"/></symbol>
+<symbol id="bd-photos" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M7.34 2.38L7.42 2.17L7.57 1.99L7.77 1.87L8.00 1.83L8.23 1.87L8.43 1.99L8.58 2.17L8.66 2.38L8.66 2.62L8.58 2.83L7.56 4.21L1.30 7.54L1.14 7.69L1.05 7.94L1.09 8.21L1.21 8.39L1.34 8.48L1.49 8.54L1.65 8.55L1.81 8.51L8.00 5.22L14.19 8.51L14.35 8.55L14.51 8.54L14.71 8.46L14.83 8.35L14.94 8.11L14.94 7.89L14.86 7.69L14.70 7.54L8.66 4.33L9.41 3.32L9.53 3.06L9.61 2.74L9.61 2.26L9.53 1.94L9.39 1.65L9.25 1.45L9.05 1.25L8.81 1.09L8.56 0.97L8.28 0.89L8.04 0.87L7.72 0.89L7.48 0.96L7.15 1.11L6.92 1.28L6.61 1.65L6.47 1.94L6.40 2.18L6.37 2.50L6.39 2.78L6.49 3.11L6.60 3.25L6.77 3.35L6.95 3.37L7.13 3.32L7.28 3.21L7.36 3.09L7.40 2.91L7.34 2.62ZM4.50 15.03L4.54 15.14L4.61 15.23L4.80 15.30L11.20 15.30L11.37 15.25L11.46 15.14L11.50 15.00L11.50 11.00L12.74 11.58L12.89 11.59L13.03 11.53L13.12 11.41L13.89 9.56L13.92 9.41L13.86 9.27L13.75 9.17L10.90 7.71L10.76 7.67L10.57 7.75L9.70 8.70L8.00 9.20L6.30 8.70L5.43 7.75L5.24 7.67L5.10 7.71L2.22 9.19L2.10 9.35L2.10 9.53L2.88 11.41L2.97 11.53L3.11 11.59L3.26 11.58L4.50 11.00Z"/></symbol>
+<symbol id="bd-depop" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M3.65 0.42L2.95 0.56L2.62 0.67L2.30 0.83L1.72 1.22L1.22 1.72L0.83 2.30L0.56 2.95L0.47 3.30L0.40 4.00L0.42 12.35L0.56 13.05L0.67 13.38L1.01 14.00L1.45 14.55L2.00 14.99L2.30 15.17L2.95 15.44L3.65 15.58L12.35 15.58L13.05 15.44L13.70 15.17L14.00 14.99L14.55 14.55L14.99 14.00L15.17 13.70L15.44 13.05L15.58 12.35L15.58 3.65L15.44 2.95L15.17 2.30L14.99 2.00L14.55 1.45L14.00 1.01L13.70 0.83L13.05 0.56L12.35 0.42ZM9.50 5.89L9.50 2.75L9.57 2.57L9.75 2.50L12.45 2.50L12.63 2.57L12.70 2.75L12.70 13.25L12.67 13.37L12.59 13.46L12.45 13.50L6.96 13.49L6.21 13.37L5.74 13.21L5.29 12.99L4.69 12.55L4.18 12.01L3.79 11.37L3.53 10.68L3.41 9.94L3.43 9.20L3.60 8.47L3.91 7.79L4.34 7.20L4.70 6.84L5.31 6.41L5.97 6.10L6.47 5.97L6.96 5.91ZM6.97 8.52L6.63 8.64L6.35 8.85L6.14 9.13L6.05 9.35L6.00 9.70L6.02 9.93L6.14 10.27L6.35 10.55L6.53 10.70L6.74 10.81L7.08 10.89L9.50 10.90L9.50 8.50L7.20 8.50Z"/></symbol>
+<symbol id="bd-vinted" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M3.65 0.42L2.95 0.56L2.62 0.67L2.30 0.83L1.72 1.22L1.22 1.72L0.83 2.30L0.56 2.95L0.47 3.30L0.40 4.00L0.42 12.35L0.56 13.05L0.67 13.38L1.01 14.00L1.45 14.55L2.00 14.99L2.30 15.17L2.95 15.44L3.65 15.58L12.35 15.58L13.05 15.44L13.70 15.17L14.00 14.99L14.55 14.55L14.99 14.00L15.17 13.70L15.44 13.05L15.58 12.35L15.58 3.65L15.44 2.95L15.17 2.30L14.99 2.00L14.55 1.45L14.00 1.01L13.70 0.83L13.05 0.56L12.35 0.42ZM2.93 5.07L2.85 4.68L2.89 4.29L2.97 4.04L3.11 3.81L3.38 3.52L3.61 3.39L3.86 3.29L4.25 3.25L4.51 3.29L4.76 3.37L5.10 3.59L5.28 3.78L5.41 4.01L7.99 9.32L8.67 8.39L9.32 7.27L9.89 5.99L10.14 5.29L10.64 3.62L10.76 3.38L10.92 3.17L11.23 2.93L11.60 2.78L12.00 2.75L12.26 2.80L12.62 2.96L12.92 3.22L13.13 3.55L13.24 3.93L13.25 4.20L13.20 4.46L12.69 6.19L12.06 7.78L11.71 8.52L11.33 9.23L10.91 9.90L10.47 10.53L10.00 11.13L9.50 11.69L8.97 12.21L8.38 12.70L8.15 12.83L7.78 12.94L7.39 12.93L7.02 12.82L6.70 12.60L6.45 12.30Z"/></symbol>
+<symbol id="bd-ship" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8.11 1.07L7.93 1.06L7.80 1.10L1.90 4.05L8.00 7.10L14.10 4.05ZM1.40 11.47L1.48 11.68L1.65 11.82L7.55 14.77L7.55 7.88L1.40 4.80ZM14.39 11.80L14.54 11.64L14.60 11.42L14.60 4.80L8.45 7.88L8.45 14.78Z"/></symbol>
+<symbol id="bd-listing" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1.68 1.21L1.52 1.27L1.38 1.38L1.25 1.57L1.20 1.74L1.20 8.05L1.27 8.33L1.38 8.48L7.38 14.48L7.57 14.61L7.74 14.65L7.92 14.64L8.08 14.58L8.22 14.48L14.48 8.22L14.61 8.03L14.65 7.86L14.64 7.68L14.58 7.52L14.48 7.38L8.48 1.38L8.33 1.27L8.05 1.20ZM6.08 5.05L6.00 5.30L5.88 5.52L5.72 5.72L5.52 5.88L5.30 6.00L5.05 6.08L4.80 6.10L4.55 6.08L4.30 6.00L4.08 5.88L3.88 5.72L3.72 5.52L3.60 5.30L3.52 5.05L3.50 4.80L3.52 4.55L3.60 4.30L3.72 4.08L3.88 3.88L4.08 3.72L4.30 3.60L4.55 3.52L4.80 3.50L5.05 3.52L5.30 3.60L5.52 3.72L5.72 3.88L5.88 4.08L6.00 4.30L6.08 4.55L6.10 4.80Z"/></symbol>
+<symbol id="bd-gym" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1.08 5.61L0.92 5.67L0.78 5.78L0.67 5.92L0.60 6.14L0.60 9.80L0.63 9.97L0.70 10.13L0.82 10.26L1.08 10.39L2.20 10.40L2.37 10.37L2.53 10.30L2.66 10.18L2.75 10.03L2.80 9.86L2.80 6.20L2.77 6.03L2.70 5.87L2.58 5.74L2.32 5.61ZM3.64 3.82L3.36 3.93L3.18 4.09L3.06 4.29L3.00 4.60L3.00 11.40L3.06 11.71L3.13 11.84L3.29 12.02L3.49 12.14L3.72 12.20L4.88 12.20L5.18 12.11L5.37 11.97L5.47 11.84L5.57 11.63L5.60 11.40L5.60 8.85L10.40 8.85L10.40 11.48L10.46 11.71L10.58 11.91L10.82 12.11L11.04 12.18L11.20 12.20L12.36 12.18L12.58 12.11L12.82 11.91L12.94 11.71L13.00 11.40L13.00 4.60L12.98 4.44L12.91 4.22L12.71 3.98L12.51 3.86L12.28 3.80L11.12 3.80L10.97 3.83L10.76 3.93L10.53 4.16L10.43 4.37L10.40 4.60L10.40 7.15L5.60 7.15L5.60 4.60L5.57 4.37L5.51 4.22L5.42 4.09L5.24 3.93L4.96 3.82ZM13.63 5.63L13.47 5.70L13.34 5.82L13.25 5.97L13.20 6.14L13.20 9.80L13.23 9.97L13.30 10.13L13.42 10.26L13.68 10.39L14.80 10.40L14.97 10.37L15.13 10.30L15.26 10.18L15.35 10.03L15.40 9.86L15.40 6.20L15.37 6.03L15.22 5.78L15.08 5.67L14.92 5.61L13.80 5.60Z"/></symbol>
+<symbol id="bd-groceries" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M3.99 3.82L3.84 3.90L3.39 2.00L3.27 1.79L3.08 1.65L2.80 1.58L0.84 1.58L0.56 1.68L0.35 1.91L0.28 2.14L0.33 2.44L0.46 2.64L0.66 2.77L0.90 2.82L2.31 2.82L4.50 11.94L4.59 12.16L4.72 12.29L4.92 12.39L5.10 12.42L13.40 12.42L13.64 12.37L13.88 12.19L13.97 12.04L14.02 11.86L13.97 11.56L13.88 11.41L13.74 11.28L13.46 11.18L5.59 11.18L5.23 9.69L13.09 9.70L13.29 9.65L13.41 9.55L13.48 9.40L14.86 4.30L14.86 4.08L14.73 3.89L14.63 3.83L14.48 3.80ZM7.10 13.64L7.00 13.41L6.87 13.21L6.69 13.03L6.49 12.90L6.26 12.80L6.02 12.76L5.78 12.76L5.54 12.80L5.31 12.90L5.11 13.03L4.93 13.21L4.80 13.41L4.70 13.64L4.66 13.88L4.66 14.12L4.70 14.36L4.80 14.59L4.93 14.79L5.11 14.97L5.31 15.10L5.54 15.20L5.78 15.24L6.02 15.24L6.26 15.20L6.49 15.10L6.69 14.97L6.87 14.79L7.00 14.59L7.10 14.36L7.14 14.12L7.14 13.88ZM13.40 13.64L13.30 13.41L13.17 13.21L12.99 13.03L12.79 12.90L12.56 12.80L12.32 12.76L12.08 12.76L11.84 12.80L11.61 12.90L11.41 13.03L11.23 13.21L11.10 13.41L11.00 13.64L10.96 13.88L10.96 14.12L11.00 14.36L11.10 14.59L11.23 14.79L11.41 14.97L11.61 15.10L11.84 15.20L12.08 15.24L12.32 15.24L12.56 15.20L12.79 15.10L12.99 14.97L13.17 14.79L13.30 14.59L13.40 14.36L13.44 14.12L13.44 13.88Z"/></symbol>
+<symbol id="bd-bills" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M2.33 2.84L1.97 2.94L1.64 3.12L1.36 3.36L1.12 3.64L0.94 3.97L0.84 4.33L0.80 4.70L0.80 5.20L15.20 5.20L15.20 4.70L15.16 4.33L15.06 3.97L14.88 3.64L14.64 3.36L14.36 3.12L14.03 2.94L13.67 2.84L13.30 2.80L2.70 2.80ZM0.84 11.67L1.02 12.20L1.23 12.51L1.49 12.77L1.97 13.06L2.51 13.19L13.30 13.20L13.85 13.12L14.36 12.88L14.77 12.51L14.98 12.20L15.16 11.67L15.20 11.30L15.20 7.00L0.80 7.00L0.80 11.30ZM6.00 9.61L6.18 9.68L6.29 9.78L6.36 9.91L6.40 10.05L6.38 10.85L6.29 11.02L6.09 11.16L5.90 11.20L3.05 11.20L2.91 11.16L2.78 11.09L2.64 10.89L2.60 10.70L2.61 10.00L2.71 9.78L2.91 9.64L3.10 9.60Z"/></symbol>
+<symbol id="bd-meds" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M13.94 6.29L14.22 5.77L14.32 5.49L14.44 4.90L14.44 4.30L14.32 3.71L14.22 3.43L13.94 2.91L13.76 2.67L13.33 2.24L13.09 2.06L12.57 1.78L12.00 1.61L11.70 1.56L11.10 1.56L10.80 1.61L10.23 1.78L9.71 2.06L9.24 2.44L6.20 5.49L10.51 9.80L13.56 6.76ZM2.24 9.47L2.06 9.71L1.78 10.23L1.61 10.80L1.56 11.10L1.55 11.40L1.61 12.00L1.78 12.57L2.06 13.09L2.24 13.33L2.67 13.76L2.91 13.94L3.43 14.22L3.71 14.32L4.30 14.44L4.90 14.44L5.49 14.32L5.77 14.22L6.29 13.94L6.76 13.56L9.80 10.51L5.49 6.20Z"/></symbol>
+</defs></svg>
+<!--/BADGES-->
 <div class="ln" id="ln">
+<div class="topblur"></div>
 <div class="sbar"><span id="clk">9:41</span><span><i class="ti ti-antenna-bars-5"></i><i class="ti ti-wifi"></i><i class="ti ti-battery-3"></i></span></div>
 <div class="trk" id="trk">
 
 <section class="scr" id="sN">
 <header class="hd"><div><div class="dt" id="dt"></div><h1>List</h1></div><button class="ib" id="srBtn" aria-label="Search"><i class="ti ti-search"></i></button></header>
-<div class="srch" id="srch"><div class="sbx"><i class="ti ti-search" aria-hidden="true"></i><input id="qIn" type="search" placeholder="Search your list" autocomplete="off"></div><button class="lnk" id="srX">Cancel</button></div>
+<div class="srch" id="srch"><div class="sbx"><i class="ti ti-search" aria-hidden="true"></i><input id="qIn" type="search" placeholder="Search your list" autocomplete="off" enterkeyhint="done"></div><button class="lnk" id="srX">Cancel</button></div>
 <div class="sub" id="sub"></div>
 <div class="chips" id="fch"><button class="chip on" data-f="all">All</button><button class="chip" data-f="today">Today</button><button class="chip" data-f="upcoming">Upcoming</button><button class="chip" data-f="anytime">Anytime</button><button class="chip" data-f="done">Completed</button></div>
 <div id="list"></div>
@@ -258,7 +296,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <section class="scr" id="sF">
 <header class="hd"><div><div class="dt" id="fStat"></div><h1>Time</h1></div></header>
 <div class="fcard">
-<div class="dialrow"><button class="rb" data-d="-5" aria-label="5 minutes less"><i class="ti ti-minus"></i></button><div class="dial" id="dial"><span id="fV">25</span><small>minutes</small></div><button class="rb" data-d="5" aria-label="5 minutes more"><i class="ti ti-plus"></i></button></div>
+<div class="dialrow"><button class="rb" data-d="-1" aria-label="1 minute less"><i class="ti ti-minus"></i></button><div class="dial" id="dial"><span id="fV">25</span><small>minutes</small></div><button class="rb" data-d="1" aria-label="1 minute more"><i class="ti ti-plus"></i></button></div>
 <div class="hint">Drag the number up or down</div>
 <div class="chips" id="fPre"><button class="chip" data-v="5">5 min</button><button class="chip" data-v="15">15 min</button><button class="chip" data-v="25">25 min</button><button class="chip" data-v="45">45 min</button><button class="chip" data-v="60">60 min</button><button class="chip" data-v="90">90 min</button></div>
 </div>
@@ -269,13 +307,14 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 
 <section class="scr" id="sP">
 <header class="hd"><div><div class="dt" id="pSt">New page</div><h1>Notes</h1></div><button class="ib" id="pSaved" aria-label="Saved notes"><i class="ti ti-bookmarks"></i><span class="bdg" id="pCnt"></span></button></header>
-<div class="padw"><textarea id="pad" placeholder="Start writing…" spellcheck="true"></textarea><div class="pmeta" id="pMeta"></div></div>
+<div class="padw"><textarea id="pad" placeholder="Start writing…" spellcheck="true" enterkeyhint="done"></textarea><div class="pmeta" id="pMeta"></div></div>
 <div class="pact"><button class="pbtn" id="pCopy"><i class="ti ti-copy"></i><span>Copy</span></button><button class="pbtn" id="pSave"><i class="ti ti-circle-plus"></i><span>Save note</span></button><button class="pbtn" id="pClr"><i class="ti ti-eraser"></i><span>Clear</span></button></div>
 </section>
 
 <section class="scr" id="sS">
 <header class="hd"><div><div class="dt">Make it yours</div><h1>Settings</h1></div></header>
 <div class="sh"><span>App theme</span></div>
+<div class="grp" style="margin-bottom:10px"><div class="rowc"><span class="rt"><span>Rotate themes</span><small id="rotNote">Cycles through every theme</small></span><div class="seg" data-set="rotate"><button data-v="off">Off</button><button data-v="open">Each open</button><button data-v="hour">Hourly</button><button data-v="day">Daily</button><button data-v="week">Weekly</button></div></div></div>
 <div class="grp" id="apList"></div>
 <div class="sh"><span>Accent color</span></div>
 <div class="grp"><div class="acr" id="acr"></div></div>
@@ -295,8 +334,11 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <div class="row" style="padding-bottom:0"><span class="rt"><span>Time color</span><small>For the time shown on timed items</small></span></div>
 <div class="acr" id="tcr" style="padding-top:10px"></div>
 </div>
+<div class="sh"><span>Task icons</span></div>
+<div class="grp"><button class="row" role="switch" data-k="badges"><span class="rt"><span>Show task icons</span><small>Added when a task mentions one of these</small></span><span class="sw"></span></button><div class="bdl" id="bdl"></div></div>
 <div class="sh"><span>Notes</span></div>
-<div class="grp"><div class="row"><span class="rt"><span>Font</span></span><div class="seg" data-set="padFont"><button data-v="sans">Sans</button><button data-v="serif">Serif</button><button data-v="mono">Mono</button></div></div></div>
+<div class="grp"><div class="row"><span class="rt"><span>Font</span></span><div class="seg" data-set="padFont"><button data-v="sans">Sans</button><button data-v="serif">Serif</button><button data-v="mono">Mono</button></div></div>
+<div class="row"><span class="rt"><span>Return key</span><small>Done closes the keyboard</small></span><div class="seg" data-set="ret"><button data-v="done">Done</button><button data-v="newline">New line</button></div></div></div>
 <div class="sh"><span>Timer</span></div>
 <div class="pv" id="pv"></div>
 <div class="grp" id="thList"></div>
@@ -321,7 +363,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <button class="row" id="clrD"><span class="rt"><span class="red">Clear completed</span></span></button>
 <button class="row" id="rst"><span class="rt"><span class="red">Reset all data</span></span></button>
 </div>
-<div class="foot">Version 0.4 · saved on this device</div>
+<div class="foot">Version 0.5 · saved on this device</div>
 </section>
 
 </div>
@@ -334,12 +376,12 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <div class="sheet" id="sheet">
 <div class="grab"><i class="hdl"></i><div class="shh"><button class="lnk" id="eX">Cancel</button><b id="eHd">New note</b><button class="lnk b" id="eSv">Save</button></div></div>
 <div class="sbody">
-<input id="eT" class="eT" placeholder="Title" autocomplete="off" enterkeyhint="next">
+<input id="eT" class="eT" placeholder="Title" autocomplete="off" enterkeyhint="done">
 <div class="err" id="eErr" hidden>Add a title first</div>
-<textarea id="eB" class="eB" rows="3" placeholder="Notes"></textarea>
+<textarea id="eB" class="eB" rows="3" placeholder="Notes" enterkeyhint="done"></textarea>
 <div class="lbl"><i class="ti ti-clock"></i><span id="eWhen">No time</span></div>
-<div class="chips" id="eCh"><button class="chip" data-v="none">None</button><button class="chip" data-v="1h">In 1 hour</button><button class="chip" data-v="eve" id="eEve">This evening</button><button class="chip" data-v="tmr">Tomorrow 9 AM</button><button class="chip" data-v="pick">Pick time</button></div>
-<input type="datetime-local" id="eDt" class="eDt" hidden>
+<div class="chips" id="eCh"><button class="chip" data-v="pick">Pick time</button><button class="chip" data-v="none">None</button><button class="chip" data-v="1h">In 1 hour</button><button class="chip" data-v="eve" id="eEve">This evening</button><button class="chip" data-v="tmr">Tomorrow 9 AM</button></div>
+<div class="whl" id="eWh" hidden><div class="wsel"></div><div class="wcol wd" id="wD" aria-label="Day"></div><div class="wcol wh" id="wH" aria-label="Hour"></div><div class="wcol wm" id="wM" aria-label="Minute"></div></div>
 <div class="chips" id="eRep" hidden><span class="cl"><i class="ti ti-repeat"></i></span><button class="chip" data-v="">Once</button><button class="chip" data-v="daily">Daily</button><button class="chip" data-v="weekly">Weekly</button></div>
 <button class="row" id="ePin" role="switch" aria-checked="false"><span class="rt"><span>Pin to top</span></span><span class="sw"></span></button>
 <button class="del" id="eDel"><i class="ti ti-trash"></i>Delete note</button>
@@ -402,11 +444,9 @@ const APP={
   midnight:{n:'Midnight',d:'Soft charcoal',bg:'#101113',card:'#1a1b1e',card2:'#25262b',pop:'#2e2f35',tx:'#eeeef0',tx2:'#9b9da6',tx3:'#5f6169',ac:'#94a6ff'},
   oled:{n:'OLED',d:'True black',bg:'#000000',card:'#121213',card2:'#1e1e20',pop:'#2a2a2d',tx:'#f4f4f5',tx2:'#8e8e93',tx3:'#4c4c50',ac:'#ededed'},
   slate:{n:'Slate',d:'Cool blue-gray',bg:'#0e131a',card:'#17202a',card2:'#212c38',pop:'#2b3746',tx:'#e8edf3',tx2:'#8c99a9',tx3:'#56636f',ac:'#6cc4ff'},
-  mocha:{n:'Mocha',d:'Warm brown',bg:'#14110f',card:'#1f1b18',card2:'#2a2521',pop:'#36302a',tx:'#f1ece6',tx2:'#a49a90',tx3:'#675e56',ac:'#f2b45c'},
   forest:{n:'Forest',d:'Deep green',bg:'#0c130f',card:'#16201a',card2:'#1f2b23',pop:'#29372e',tx:'#e7efe9',tx2:'#8fa396',tx3:'#55665b',ac:'#7fd19b'},
   navy:{n:'Navy',d:'Ink blue',bg:'#0a0e1a',card:'#131a2b',card2:'#1c2438',pop:'#263049',tx:'#e6eaf5',tx2:'#8a93ad',tx3:'#525b75',ac:'#8aa8ff'},
   plum:{n:'Plum',d:'Dark violet',bg:'#130e16',card:'#1e1723',card2:'#28202f',pop:'#332a3b',tx:'#efe8f2',tx2:'#a395a9',tx3:'#65586b',ac:'#d49af0'},
-  rust:{n:'Rust',d:'Burnt orange',bg:'#150f0c',card:'#221915',card2:'#2d221c',pop:'#3a2c24',tx:'#f3ebe6',tx2:'#ab9a8f',tx3:'#6c5d54',ac:'#ff8a5c'},
   teal:{n:'Lagoon',d:'Dark teal',bg:'#0a1414',card:'#131f1f',card2:'#1b2a2a',pop:'#243636',tx:'#e4f0ef',tx2:'#88a19f',tx3:'#506665',ac:'#4fd1c5'},
   ash:{n:'Ash',d:'Lighter gray',bg:'#18181a',card:'#232326',card2:'#2d2d31',pop:'#37373c',tx:'#f0f0f2',tx2:'#a0a0a8',tx3:'#66666d',ac:'#c8c8ce'}
 };
@@ -421,16 +461,16 @@ const TH={
 };
 const FZ={s:.93,m:1,l:1.1},CP={compact:9,cozy:13},RD={sharp:6,soft:14,round:22};
 const PF={sans:'-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif',serif:'"New York","Iowan Old Style",Georgia,serif',mono:'ui-monospace,"SF Mono",Menlo,monospace'};
-const DEF={app:'midnight',accent:null,fz:'m',dens:'cozy',corner:'soft',preview:true,labels:true,groups:true,showDone:true,sort:'due',padFont:'sans',timeColor:null,sim:true,theme:'ember',len:25};
+const DEF={app:'midnight',accent:null,fz:'m',dens:'cozy',corner:'soft',preview:true,labels:true,groups:true,showDone:true,sort:'due',padFont:'sans',timeColor:null,rotate:'off',ret:'done',badges:true,sim:true,theme:'ember',len:25};
 
 /* ---------- Data ---------- */
 const KEY='notes.v3';
 function seed(){const n=N();let id=1;const mk=o=>Object.assign({id:id++,title:'',body:'',due:null,done:false,pinned:false,rep:'',created:n-id*H},o);
-return[mk({title:'Pick up dry cleaning',body:'Ticket 4471 · they close at 7',due:rnd(n-3*H)}),mk({title:'Grocery run',body:'Oat milk, eggs, basil, lemons',pinned:true}),mk({title:'Call pharmacy about refill',due:rnd(n+H)}),mk({title:'Send Q4 invoice to Marlow Studio',body:'Net 30 · attach November timesheet',due:rnd(n+5*H)}),mk({title:'Water the plants',due:day(1,8),rep:'daily'}),mk({title:'Draft talk outline',body:'Three sections, 20 minutes',due:day(1,9,30)}),mk({title:'Book dentist cleaning',due:day(3,11)}),mk({title:'Gift ideas for Mom',body:'Ceramics class? Linen apron'}),mk({title:'Renew car registration',done:true,doneAt:n-H,due:day(-1,10)})]}
+return[mk({title:'Pick up dry cleaning',body:'Ticket 4471 · they close at 7',due:rnd(n-3*H)}),mk({title:'Grocery run',body:'Oat milk, eggs, basil, lemons',pinned:true}),mk({title:'Call pharmacy about refill',due:rnd(n+H)}),mk({title:'Send Q4 invoice to Marlow Studio',body:'Net 30 · attach November timesheet',due:rnd(n+5*H)}),mk({title:'Water the plants',due:day(1,8),rep:'daily'}),mk({title:'Draft talk outline',body:'Three sections, 20 minutes',due:day(1,9,30)}),mk({title:'Book dentist cleaning',due:day(3,11)}),mk({title:'Gift ideas for Mom',body:'Ceramics class? Linen apron'}),mk({title:'Take photos of the denim jackets',due:rnd(n+2*H)}),mk({title:'List the jackets on Depop',due:rnd(n+3*H)}),mk({title:'Reply to Vinted offers'}),mk({title:'Charge camera battery',due:day(0,21)}),mk({title:'Shower after the gym',due:day(1,18)}),mk({title:'Renew car registration',done:true,doneAt:n-H,due:day(-1,10)})]}
 function seedSaved(){const n=N();return[{id:50,text:'Book club picks\n- Piranesi\n- The Overstory\n- Tomorrow, and Tomorrow, and Tomorrow',updated:n-26*H},{id:51,text:'Apartment questions\nParking included? Pet deposit? Lease length and renewal terms.',updated:n-3*864e5}]}
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!s||!s.items)s={items:seed(),stats:{d:'',n:0,m:0},nid:100,pad:'Packing list\n- charger\n- running shoes\n\nCall back Dana about Saturday'};
-s.set=Object.assign({},DEF,s.set);if(!Array.isArray(s.saved))s.saved=seedSaved();if(s.padId===undefined)s.padId=null;return s}
+s.set=Object.assign({},DEF,s.set);if(!APP[s.set.app])s.set.app='midnight';if(!Array.isArray(s.saved))s.saved=seedSaved();if(s.padId===undefined)s.padId=null;return s}
 let S=load();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -439,9 +479,16 @@ const tf=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
 function when(t){const d0=day(0),d1=day(1),d2=day(2);if(t>=d0&&t<d1)return'Today, '+tf(t);if(t>=d1&&t<d2)return'Tomorrow, '+tf(t);if(t>=day(-1)&&t<d0)return'Yesterday, '+tf(t);if(t>N()&&t<day(7))return new Date(t).toLocaleDateString([],{weekday:'short'})+', '+tf(t);return new Date(t).toLocaleDateString([],{month:'short',day:'numeric'})+', '+tf(t)}
 const short=t=>{const s=when(t);return s.startsWith('Today, ')?s.slice(7):s};
 const find=id=>S.items.find(x=>x.id===id);
+const BADGE=[['charge','Charge',/\bcharg(e|es|ed|ing|er)\b/i],['shower','Shower',/\bshower(s|ed|ing)?\b/i],['photos','Photos',/\b(photos?|photoshoot|pics?|pictures?)\b/i],['depop','Depop',/\bdepop\b/i],['vinted','Vinted',/\bvinted\b/i],['ship','Ship, post, parcel',/\b(ship|shipping|post|parcels?|packages?|label)\b/i],['listing','Listing, price',/\b(listings?|list on|relist|price|pricing)\b/i],['gym','Gym, workout',/\b(gym|workout|workouts|lifting|running|exercise)\b/i],['groceries','Groceries, shopping',/\b(grocery|groceries|shopping)\b/i],['bills','Pay, bills, rent',/\b(pay|bill|bills|rent|invoice|subscription)\b/i],['meds','Meds, pharmacy',/\b(meds|medicine|medication|pharmacy|pills?|refill|vitamins)\b/i]];
+const bdg=k=>`<svg class="bd" role="img" aria-label="${k}"><use href="#bd-${k}"></use></svg>`;
+const badges=t=>S.set.badges?BADGE.filter(b=>b[2].test(t)).map(b=>bdg(b[0])).join(''):'';
 
 /* ---------- Look ---------- */
-function applyLook(){const a=APP[S.set.app],st=R.style;for(const k of['bg','card','card2','pop','tx','tx2','tx3'])st.setProperty('--'+k,a[k]);
+const ROT={hour:H,day:864e5,week:6048e5};
+function curApp(){const ks=Object.keys(APP),r=S.set.rotate;if(!r||r==='off')return S.set.app;
+if(r==='open')return ks[(S.rot||0)%ks.length];
+return ks[Math.floor((N()-new Date().getTimezoneOffset()*M)/ROT[r])%ks.length]}
+function applyLook(){const key=curApp(),a=APP[key],st=R.style;R.dataset.app=key;for(const k of['bg','card','card2','pop','tx','tx2','tx3'])st.setProperty('--'+k,a[k]);
 st.setProperty('--ac',S.set.accent||a.ac);st.setProperty('--fz',FZ[S.set.fz]);st.setProperty('--cp',CP[S.set.dens]+'px');st.setProperty('--r',RD[S.set.corner]+'px');st.setProperty('--pf',PF[S.set.padFont]);st.setProperty('--tcol',S.set.timeColor==='accent'?'var(--ac)':(S.set.timeColor||'var(--tx2)'));
 R.classList.toggle('nolab',!S.set.labels);R.classList.toggle('nopv',!S.set.preview);R.classList.toggle('sim',S.set.sim&&!FULL);
 q('#simH').hidden=q('#simG').hidden=FULL;
@@ -450,7 +497,7 @@ if(TOP){document.documentElement.style.background=a.bg;document.body.style.backg
 /* ---------- Notes list ---------- */
 function card(i){const n=N(),ov=!i.done&&i.due!=null&&i.due<n;let m='';
 if(i.due!=null||i.pinned||i.rep)m=`<div class="m">${i.due!=null?`<span class="tc${ov?' ov':''}"><i class="ti ti-${ov?'alert-circle':'clock'}"></i>${short(i.due)}</span>`:''}${i.rep?'<i class="ti ti-repeat" aria-label="Repeats"></i>':''}${i.pinned&&!i.done?'<i class="ti ti-pin" aria-label="Pinned"></i>':''}</div>`;
-return`<div class="cw" data-id="${i.id}"><div class="bg bgl"><i class="ti ti-${i.done?'arrow-back-up':'check'}"></i></div><div class="bg bgr"><i class="ti ti-trash"></i></div><div class="card${i.done?' dn':''}"><div class="t">${esc(i.title)}</div>${i.body?`<div class="b">${esc(i.body.split('\n')[0])}</div>`:''}${m}<button class="chk${i.done?' on':''}" aria-label="${i.done?'Mark open':'Complete'}"><i class="ti ti-check"></i></button></div></div>`}
+return`<div class="cw" data-id="${i.id}"><div class="bg bgl"><i class="ti ti-${i.done?'arrow-back-up':'check'}"></i></div><div class="bg bgr"><i class="ti ti-trash"></i></div><div class="card${i.done?' dn':''}"><div class="t">${esc(i.title)}${badges(i.title)}</div>${i.body?`<div class="b">${esc(i.body.split('\n')[0])}</div>`:''}${m}<button class="chk${i.done?' on':''}" aria-label="${i.done?'Mark open':'Complete'}"><i class="ti ti-check"></i></button></div></div>`}
 const EM={all:['Start your list','Tap + to add something.'],today:['Nothing due today','Notes timed for today show up here.'],upcoming:['Nothing upcoming','Add a time to a note to schedule it.'],anytime:['No undated notes','Notes without a time land here.'],done:['No completed notes','Swipe a card right to complete it.']};
 function render(){const Lt=q('#list'),d1=day(1),d2=day(2),n=N(),ql=Q.toLowerCase(),gr=S.set.groups,f=gr?F:'all';
 const srt=S.set.sort==='due'?(a,b)=>(a.due??9e15)-(b.due??9e15)||b.created-a.created:(a,b)=>b.created-a.created;
@@ -506,21 +553,40 @@ const up=()=>{if(y0==null)return;y0=null;sh.style.transition='';if(dy>90)closeSh
 /* Note editor */
 let ED=null;
 const opts=()=>{const n=N(),h=new Date().getHours();return{none:null,'1h':rnd(n+H),eve:h<17?day(0,18):day(1,18),tmr:day(1,9)}};
-const toIn=t=>{const d=new Date(t);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+const ROW=40,LOOP=9,HRS=Array.from({length:24},(_,h)=>((h%12)||12)+' '+(h<12?'AM':'PM')),MINS=Array.from({length:60},(_,m)=>String(m).padStart(2,'0'));
+const WC={d:q('#wD'),h:q('#wH'),m:q('#wM')},WLEN={d:0,h:24,m:60};let WD=[],wBuilt='';
+function buildWheel(){const k=new Date().toDateString();if(wBuilt===k)return;wBuilt=k;const d0=day(0);
+WD=Array.from({length:400},(_,i)=>{const d=new Date(d0);d.setDate(d.getDate()+i);return +d});WLEN.d=WD.length;
+WC.d.innerHTML=WD.map((t,i)=>`<div class="wi">${i===0?'Today':new Date(t).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}).replace(',','')}</div>`).join('');
+WC.h.innerHTML=Array(LOOP).fill(HRS.map(x=>`<div class="wi">${x}</div>`).join('')).join('');
+WC.m.innerHTML=Array(LOOP).fill(MINS.map(x=>`<div class="wi">${x}</div>`).join('')).join('')}
+function wStyle(c){const p=c.scrollTop/ROW,k=c.children,i0=Math.max(0,Math.floor(p)-4),i1=Math.min(k.length-1,Math.ceil(p)+4);
+for(let i=i0;i<=i1;i++){const d=i-p,a=Math.abs(d),e=k[i].style;e.transform=`rotateX(${(-d*21).toFixed(1)}deg) scale(${(1-a*.035).toFixed(3)})`;e.opacity=a>3.2?'0':(1-a*.22).toFixed(2);k[i].classList.toggle('on',a<.5)}}
+function wIdx(c,col){let i=Math.round(c.scrollTop/ROW);return col==='d'?Math.max(0,Math.min(WLEN.d-1,i)):i%WLEN[col]}
+function wJump(c,col,idx){const mid=col==='d'?0:(LOOP>>1)*WLEN[col];c.scrollTop=(mid+idx)*ROW;wStyle(c)}
+function wSet(t){buildWheel();const dt=new Date(t),d0=new Date(dt);d0.setHours(0,0,0,0);
+wJump(WC.d,'d',Math.max(0,Math.min(WLEN.d-1,Math.round((d0-day(0))/864e5))));wJump(WC.h,'h',dt.getHours());wJump(WC.m,'m',dt.getMinutes())}
+function wGet(){const d=new Date(WD[wIdx(WC.d,'d')]);d.setHours(wIdx(WC.h,'h'),wIdx(WC.m,'m'),0,0);return +d}
+function wSettle(c,col){if(col!=='d'){const i=Math.round(c.scrollTop/ROW),L=WLEN[col];if(i<L||i>=(LOOP-1)*L)wJump(c,col,i%L)}
+if(ED&&ED.pick){ED.due=wGet();paintWhen()}}
+for(const col of['d','h','m']){const c=WC[col];let raf=0;
+c.addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;wStyle(c)});clearTimeout(c._t);c._t=setTimeout(()=>wSettle(c,col),130)},{passive:true});
+c.addEventListener('click',e=>{const it=e.target.closest('.wi');if(!it)return;c.scrollTo({top:[...c.children].indexOf(it)*ROW,behavior:'smooth'})})}
+function paintWhen(){q('#eWhen').textContent=ED.due==null?'No time':when(ED.due)+(ED.rep?` · repeats ${ED.rep}`:'')}
 function openEdit(id){const i=id?find(id):null;ED={id:i?i.id:null,due:i?i.due:null,pinned:i?i.pinned:false,rep:i?i.rep:'',pick:false};
 q('#eT').value=i?i.title:'';q('#eB').value=i?i.body:'';q('#eHd').textContent=i?'Edit note':'New note';q('#eDel').hidden=!i;q('#eErr').hidden=true;
 q('#eEve').textContent=new Date().getHours()<17?'This evening':'Tomorrow evening';
-if(i&&i.due!=null){if(!Object.values(opts()).includes(i.due))ED.pick=true;q('#eDt').value=toIn(i.due)}paintEdit();openSheet('#sheet');if(!i)setTimeout(()=>q('#eT').focus(),340)}
+q('#eWh').hidden=true;if(i&&i.due!=null&&!Object.values(opts()).includes(i.due))ED.pick=true;paintEdit();openSheet('#sheet');if(!i)setTimeout(()=>q('#eT').focus(),340)}
 function paintEdit(){const o=opts();let a='pick';if(!ED.pick){a='none';for(const k in o)if(o[k]===ED.due)a=k}
-qa('#eCh .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===a));q('#eDt').hidden=a!=='pick';q('#eRep').hidden=ED.due==null;
-qa('#eRep .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===ED.rep));q('#eWhen').textContent=ED.due==null?'No time':when(ED.due)+(ED.rep?` · repeats ${ED.rep}`:'');q('#ePin').setAttribute('aria-checked',ED.pinned)}
+qa('#eCh .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===a));const wh=q('#eWh'),was=!wh.hidden;wh.hidden=a!=='pick';if(a==='pick'&&!was)requestAnimationFrame(()=>wSet(ED.due));q('#eRep').hidden=ED.due==null;
+qa('#eRep .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===ED.rep));paintWhen();q('#ePin').setAttribute('aria-checked',ED.pinned)}
 q('#eCh').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const v=c.dataset.v;
-if(v==='pick'){ED.pick=true;if(ED.due==null)ED.due=rnd(N()+2*H);q('#eDt').value=toIn(ED.due)}else{ED.pick=false;ED.due=opts()[v];if(v==='none')ED.rep=''}paintEdit()});
-q('#eDt').addEventListener('change',e=>{const t=+new Date(e.target.value);if(!isNaN(t)){ED.due=t;paintEdit()}});
+if(v==='pick'){ED.pick=true;if(ED.due==null)ED.due=rnd(N()+H)}else{ED.pick=false;ED.due=opts()[v];if(v==='none')ED.rep=''}paintEdit()});
 q('#eRep').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;ED.rep=c.dataset.v;paintEdit()});
 q('#ePin').onclick=()=>{ED.pinned=!ED.pinned;paintEdit()};
 q('#eT').addEventListener('input',()=>q('#eErr').hidden=true);
-q('#eT').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q('#eB').focus()}});
+q('#eT').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+q('#qIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
 q('#eSv').onclick=()=>{let t=q('#eT').value.trim(),b=q('#eB').value.trim();if(!t&&b){const ls=b.split('\n');t=ls[0];b=ls.slice(1).join('\n').trim()}
 if(!t){q('#eErr').hidden=false;q('#eT').focus();return}
 const rep=ED.due==null?'':ED.rep;
@@ -584,7 +650,7 @@ trk.addEventListener('pointerup',te);trk.addEventListener('pointercancel',te);
 function stats(){return S.stats.d===new Date().toDateString()?S.stats:{n:0,m:0}}
 function renderFocusTop(){q('#fV').textContent=FL;q('#fGo span').textContent=`Start ${FL} min focus`;qa('#fPre .chip').forEach(c=>c.classList.toggle('on',+c.dataset.v===FL))}
 function renderFocus(){renderFocusTop();const open=S.items.filter(i=>!i.done).sort((a,b)=>(a.due??9e15)-(b.due??9e15));if(FT&&!open.some(i=>i.id===FT))FT=null;
-q('#fTasks').innerHTML=[{id:null,title:'No task',sub:'Just the timer'}].concat(open.slice(0,8).map(i=>({id:i.id,title:i.title,sub:i.due!=null?when(i.due):''}))).map(i=>`<button class="row tr${i.id===FT?' on':''}" data-id="${i.id??''}"><span class="rd"></span><span class="rt"><span>${esc(i.title)}</span>${i.sub?`<small>${i.sub}</small>`:''}</span></button>`).join('');
+q('#fTasks').innerHTML=[{id:null,title:'No task',sub:'Just the timer'}].concat(open.slice(0,8).map(i=>({id:i.id,title:i.title,sub:i.due!=null?when(i.due):''}))).map(i=>`<button class="row tr${i.id===FT?' on':''}" data-id="${i.id??''}"><span class="rd"></span><span class="rt"><span>${esc(i.title)}${i.id?badges(i.title):''}</span>${i.sub?`<small>${i.sub}</small>`:''}</span></button>`).join('');
 const st=stats();q('#fStat').textContent=st.n?`${st.n} session${st.n>1?'s':''} today · ${st.m} min focused`:'No sessions yet today'}
 q('#fTasks').addEventListener('click',e=>{const r=e.target.closest('.tr');if(!r)return;FT=r.dataset.id?+r.dataset.id:null;qa('#fTasks .tr').forEach(x=>x.classList.toggle('on',x===r))});
 q('#fPre').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;FL=+c.dataset.v;renderFocusTop()});
@@ -629,13 +695,15 @@ else v=`${dg(t.st==='bar'?36:44)}<div style="width:140px;height:${t.st==='bar'?5
 return t.tk==='label'?task+v:v+task}
 const sw=(bg,ac)=>`<span class="sw8" style="background:${bg}"><i style="border-color:${ac}"></i></span>`;
 function renderSet(){const t=TH[S.set.theme],pv=q('#pv');pv.style.background=t.bg;pv.innerHTML=pvHTML(t);
-q('#apList').innerHTML=Object.entries(APP).map(([k,x])=>`<button class="row ap${S.set.app===k?' on':''}" data-k="${k}">${sw(x.bg,x.ac)}<span class="rt"><span>${x.n}</span><small>${x.d}</small></span><i class="ti ti-check ck"></i></button>`).join('');
+const shown=curApp();q('#rotNote').textContent=S.set.rotate==='off'?'Cycles through every theme':'Now showing '+APP[shown].n+' · picking a theme turns this off';
+q('#apList').innerHTML=Object.entries(APP).map(([k,x])=>`<button class="row ap${shown===k?' on':''}" data-k="${k}">${sw(x.bg,x.ac)}<span class="rt"><span>${x.n}</span><small>${x.d}</small></span><i class="ti ti-check ck"></i></button>`).join('');
 const curA=S.set.accent||APP[S.set.app].ac;q('#acr').innerHTML=ACC.map(c=>`<button data-c="${c}" class="${c===curA?'on':''}" style="background:${c}" aria-label="Accent ${c}"></button>`).join('');
 const a0=APP[S.set.app];q('#tcr').innerHTML=TCOL.map(c=>{const col=c===null?a0.tx2:c==='accent'?(S.set.accent||a0.ac):c;const lbl=c===null?'Default gray':c==='accent'?'Match accent':'Time color '+c;return`<button data-t="${c===null?'':c}" class="${(S.set.timeColor||'')===(c||'')?'on ':''}${c==='accent'?'tcd':''}" style="background:${col}" aria-label="${lbl}">${c==='accent'?'<i class="ti ti-palette"></i>':''}</button>`}).join('');
 q('#thList').innerHTML=Object.entries(TH).map(([k,x])=>`<button class="row th${S.set.theme===k?' on':''}" data-k="${k}">${sw(x.bg,x.ac)}<span class="rt"><span>${x.n}</span><small>${x.d}</small></span><i class="ti ti-check ck"></i></button>`).join('');
+q('#bdl').innerHTML=BADGE.map(b=>`<div>${bdg(b[0])}<span>${b[1]}</span></div>`).join('');
 q('#sLen').textContent=S.set.len+' min';qa('#sS [role=switch]').forEach(b=>b.setAttribute('aria-checked',!!S.set[b.dataset.k]));qa('.seg[data-set]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.set[sg.dataset.set])))}
-const upd=()=>{save();applyLook();renderSet();render()};
-q('#apList').addEventListener('click',e=>{const r=e.target.closest('.ap');if(!r)return;S.set.app=r.dataset.k;S.set.accent=null;upd()});
+const upd=()=>{save();applyLook();renderSet();render();retKey()};
+q('#apList').addEventListener('click',e=>{const r=e.target.closest('.ap');if(!r)return;S.set.app=r.dataset.k;S.set.accent=null;S.set.rotate='off';upd()});
 q('#acr').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;S.set.accent=b.dataset.c;upd()});
 q('#tcr').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.set.timeColor=b.dataset.t||null;upd()});
 q('#thList').addEventListener('click',e=>{const r=e.target.closest('.th');if(!r)return;S.set.theme=r.dataset.k;save();renderSet();if(T){applyTheme();paintTask()}});
@@ -647,12 +715,22 @@ q('#clrD').onclick=()=>{const n=S.items.filter(i=>i.done).length;if(!n)return to
 ask(`Clear ${n} completed note${n>1?'s':''}?`,'They\'ll be removed for good.','Clear',()=>{S.items=S.items.filter(i=>!i.done);render();toast(`Cleared ${n} completed`)})};
 q('#rst').onclick=()=>ask('Reset all data?','Notes, saved notepad pages and settings go back to the starting examples.','Reset',()=>{try{localStorage.removeItem(KEY)}catch(e){}S=load();FL=S.set.len;pad.value=S.pad;padMeta();upd();toast('Data reset')});
 
+/* ---------- Keyboard ---------- */
+function retKey(){const t=S.set.ret==='done'?'done':'enter';q('#pad').setAttribute('enterkeyhint',t);q('#eB').setAttribute('enterkeyhint',t)}
+['#pad','#eB'].forEach(s=>q(s).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&S.set.ret==='done'){e.preventDefault();e.target.blur()}}));
+/* Keep the app sized to the space above the keyboard so the cursor stays in view */
+const VV=window.visualViewport;
+function fitVV(){if(!FULL||!VV)return;const kb=window.innerHeight-VV.height>120;R.style.height=Math.round(VV.height)+'px';R.style.transform=VV.offsetTop>0?`translateY(${Math.round(VV.offsetTop)}px)`:'';R.classList.toggle('kb',kb)}
+if(VV){VV.addEventListener('resize',fitVV);VV.addEventListener('scroll',fitVV)}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement||document.activeElement===document.body){window.scrollTo(0,0);fitVV()}},80));
+
 /* ---------- Offline support ---------- */
 if(TOP&&location.protocol==='https:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 /* ---------- Start ---------- */
-applyLook();render();setTab(0);renderSet();
-setInterval(()=>{if(!g&&!cur)render()},6e4);
+if(S.set.rotate==='open'){S.rot=(S.rot||0)+1;save()}
+applyLook();retKey();render();setTab(0);renderSet();
+setInterval(()=>{if(S.set.rotate!=='off'&&curApp()!==R.dataset.app){applyLook();if(tab===3)renderSet()}if(!g&&!cur)render()},6e4);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();if(T)tick()}});
 })();
 </script>

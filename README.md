@@ -11,7 +11,7 @@ A list, timer and notes app for iPhone. The app itself is a web page hosted on V
 | --- | --- | --- |
 | `web/` | The whole app: `index.html`, offline support (`sw.js`), icons | Deployed to the Vercel project `notes-app-vercel` |
 | `ios/` | Swift wrapper that opens the site full screen | Built into an unsigned IPA by GitHub Actions |
-| `tools/` | `subset-icons.py`, which rebuilds the icon file | Run by hand when a new icon is used |
+| `tools/` | `subset-icons.py` rebuilds the icon file; `badges.py` redraws the task badges into `web/index.html` | Run by hand when icons or badges change |
 
 Because the iPhone app loads the site, **changes to `web/` reach the phone on the next launch with no new IPA**. Only changes to `ios/` (app name, icon, bundle ID, native behavior) need a rebuild.
 

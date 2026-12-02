@@ -31,6 +31,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.scrollView.bounces = false
         web.allowsBackForwardNavigationGestures = false
         web.allowsLinkPreview = false
+        web.scrollView.isScrollEnabled = false                 // the page scrolls its own panels; stop the whole page from shifting
+        web.hideKeyboardAccessoryBar()                          // removes the up / down / Done bar above the keyboard
         if #available(iOS 16.4, *) { web.isInspectable = true }
         webView = web
         view = web
