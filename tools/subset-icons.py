@@ -33,6 +33,14 @@ for tag in ('GSUB', 'GPOS', 'GDEF'):
         del font[tag]
 opts = subset.Options(); opts.flavor = 'woff2'; opts.layout_features = []; opts.notdef_outline = True
 sub = subset.Subsetter(opts); sub.populate(unicodes=codepoints); sub.subset(font)
+# This release stores a left side bearing of 0 for every glyph while the outlines start further in,
+# so browsers shift each icon left. Match each bearing to its outline so icons sit centered.
+glyf, hmtx = font['glyf'], font['hmtx']
+for name in font.getGlyphOrder():
+    g = glyf[name]
+    if g.numberOfContours:
+        g.recalcBounds(glyf)
+        hmtx[name] = (hmtx[name][0], g.xMin)
 buf = io.BytesIO(); font.flavor = 'woff2'; font.save(buf)
 b64 = base64.b64encode(buf.getvalue()).decode()
 

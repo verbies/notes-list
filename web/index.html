@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="vendor/icons.css?v=5">
+<link rel="stylesheet" href="vendor/icons.css?v=6">
 <title>Notes</title>
 <style>
 html,body{margin:0;min-height:100%;background:#101113;overscroll-behavior:none}
@@ -58,7 +58,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .ln .chip{flex:none;padding:7px 14px;border-radius:99px;background:var(--card);color:var(--tx2);font-size:14px;white-space:nowrap}
 .ln .chip.on{background:var(--tx);color:var(--bg)}
 .sh{display:flex;justify-content:space-between;font-size:13px;font-weight:500;color:var(--tx2);margin:20px 6px 8px}
-.sh.ov{color:var(--warn)}
+.sh.ov{color:var(--ovcol,var(--warn))}
 .sh span+span{color:var(--tx3);font-weight:400}
 .flat{margin-top:6px}
 .cw{position:relative;border-radius:var(--r);overflow:hidden;margin-bottom:8px}
@@ -76,7 +76,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .m{display:flex;align-items:center;gap:10px;margin-top:5px;font-size:calc(12.5px*var(--fz));color:var(--tx2)}
 .m i{font-size:14px}
 .tc{display:inline-flex;align-items:center;gap:4px;color:var(--tcol,var(--tx2))}
-.tc.ov{color:var(--warn)}
+.tc.ov{color:var(--ovcol,var(--warn))}
 .dn .t{color:var(--tx3);text-decoration:line-through}
 .dn .b,.dn .m,.dn .tc{color:var(--tx3)}
 .bd{display:inline-block;width:calc(15px*var(--fz));height:calc(15px*var(--fz));fill:var(--ac);vertical-align:-.15em;margin-left:6px}
@@ -84,6 +84,10 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .dn .bd{fill:var(--tx3)}
 .bdl{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:6px 14px 14px;font-size:13px;color:var(--tx2)}
 .bdl div{display:flex;align-items:center;gap:8px;min-width:0}
+.tm .bd{fill:var(--ta);width:18px;height:18px;margin:0 7px 0 0;vertical-align:-3px;flex:none}
+.tm .bd+.bd{margin-left:0}
+.tm .bub .bd{margin:0}
+.tm .lt .bd{width:21px;height:21px;margin-right:8px}
 .bdl .bd{margin:0;width:17px;height:17px;flex:none}
 .rowc{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px}
 .ln .rowc .seg button{flex:1}
@@ -155,7 +159,48 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .padw{flex:1;display:flex;flex-direction:column;background:var(--card);border-radius:var(--r);padding:14px 16px;min-height:0}
 #pad{flex:1;resize:none;font-family:var(--pf);font-size:calc(17px*var(--fz));line-height:1.55;min-height:260px;color:var(--tx)}
 #pad::placeholder{color:var(--tx3)}
-.pmeta{font-size:12px;color:var(--tx3);padding-top:8px}
+.pmeta{font-size:12px;color:var(--tx3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pmrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px}
+.ln .padd{flex:none;display:flex;align-items:center;gap:5px;color:var(--tx2);font-size:13px;padding:4px 0 4px 6px;cursor:pointer}
+.padd i{font-size:19px}
+.pstrip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px -16px 0;padding:0 16px}
+.pstrip::-webkit-scrollbar{display:none}
+.ln .pth{flex:none;width:76px;height:76px;border-radius:calc(var(--r)*.7);overflow:hidden;background:var(--card2)}
+.pth img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none;pointer-events:none}
+.vh{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0;overflow:hidden}
+.ln label.row{cursor:pointer}
+.phv{position:absolute;inset:0;z-index:40;background:#000;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .2s}
+.phv.on{opacity:1;pointer-events:auto}
+.phtop{display:flex;align-items:center;justify-content:space-between;padding:calc(6px + var(--sat)) 10px 6px;color:#fff;z-index:1}
+.ln .phtop .ib{color:#fff}
+.phs{flex:1;position:relative;overflow:hidden;touch-action:none}
+.phs img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:0 0;-webkit-user-drag:none;user-select:none}
+.phbot{display:flex;justify-content:space-around;padding:8px 0 calc(12px + var(--sab))}
+.ln .phb{display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;font-size:12px;min-width:76px;padding:6px 0}
+.phb i{font-size:24px}
+.ped{position:absolute;inset:0;z-index:45;background:#0b0b0c;display:flex;flex-direction:column;transform:translateY(102%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.ped.on{transform:none}
+.pedt{display:flex;align-items:center;justify-content:space-between;padding:calc(8px + var(--sat)) 16px 8px;color:#fff}
+.pedt b{font-weight:500}
+.ln .pedt .lnk{color:#fff}
+.pstage{flex:1;position:relative;touch-action:none;overflow:hidden}
+.pstage canvas{position:absolute;inset:0;width:100%;height:100%}
+.ptools{padding:6px 16px calc(12px + var(--sab));display:flex;flex-direction:column;gap:12px;color:#fff}
+.psub{display:flex;align-items:center;gap:12px;min-height:42px}
+.pcols{display:flex;gap:12px;flex:1;flex-wrap:wrap}
+.ln .pcol{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3)}
+.ln .pcol.on{box-shadow:0 0 0 2px #0b0b0c,0 0 0 4px #fff}
+.ln .pib{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:20px;color:#fff;background:rgba(255,255,255,.1)}
+.szd{display:block;border-radius:50%}
+.pz{flex:1;min-width:0;accent-color:#fff}
+.psub>i{font-size:20px;color:#9a9aa0}
+.ptab{display:flex;background:rgba(255,255,255,.08);border-radius:10px;padding:2px}
+.ln .ptab button{flex:1;height:38px;border-radius:8px;font-size:14px;color:#a6a6ab;display:flex;align-items:center;justify-content:center;gap:6px}
+.ln .ptab button.on{background:rgba(255,255,255,.16);color:#fff}
+.ptab i{font-size:18px}
+.bkp{margin:0;font-size:14px;color:var(--tx2);line-height:1.45}
+.ln .bkta{background:var(--card2);border-radius:12px;padding:10px 12px;height:120px;font:12px ui-monospace,Menlo,monospace;color:var(--tx2);resize:none}
+.ln #bkGo{margin-top:2px}
 .pact{display:flex;gap:8px;margin-top:10px}
 .ln .pbtn{flex:1;height:46px;border-radius:12px;background:var(--card);display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--tx)}
 .ln .pbtn:active{background:var(--card2)}
@@ -167,8 +212,10 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .ln .mini.on{transform:translateX(-50%) translateY(0)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--ac);animation:pl 1.6s infinite}
 @keyframes pl{50%{opacity:.35}}
-.toast{position:absolute;left:12px;right:12px;bottom:calc(76px + var(--sab));background:var(--pop);border-radius:14px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:25;transform:translateY(16px);opacity:0;pointer-events:none;transition:all .25s}
+.toast{position:absolute;left:12px;right:12px;bottom:calc(76px + var(--sab));background:var(--pop);border-radius:14px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:50;transform:translateY(16px);opacity:0;pointer-events:none;transition:all .25s}
 .toast.on{transform:none;opacity:1;pointer-events:auto}
+.ln:has(.phv.on) .toast,.ln:has(.ped.on) .toast,.ln:has(.tm.on:not(.min)) .toast{top:calc(52px + var(--sat));bottom:auto;transform:translateY(-16px)}
+.ln:has(.phv.on) .toast.on,.ln:has(.ped.on) .toast.on,.ln:has(.tm.on:not(.min)) .toast.on{transform:none}
 .ln .toast button{color:var(--ac);font-weight:500}
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
 .scrim.on{opacity:1;pointer-events:auto}
@@ -307,7 +354,8 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 
 <section class="scr" id="sP">
 <header class="hd"><div><div class="dt" id="pSt">New page</div><h1>Notes</h1></div><button class="ib" id="pSaved" aria-label="Saved notes"><i class="ti ti-bookmarks"></i><span class="bdg" id="pCnt"></span></button></header>
-<div class="padw"><textarea id="pad" placeholder="Start writing…" spellcheck="true" enterkeyhint="done"></textarea><div class="pmeta" id="pMeta"></div></div>
+<div class="padw"><textarea id="pad" placeholder="Start writing…" spellcheck="true" enterkeyhint="done"></textarea><div class="pstrip" id="pStrip" hidden></div><div class="pmrow"><div class="pmeta" id="pMeta"></div><label class="padd" for="pFile"><i class="ti ti-photo-plus"></i><span>Add photo</span></label></div></div>
+<input type="file" id="pFile" class="vh" accept="image/*" multiple>
 <div class="pact"><button class="pbtn" id="pCopy"><i class="ti ti-copy"></i><span>Copy</span></button><button class="pbtn" id="pSave"><i class="ti ti-circle-plus"></i><span>Save note</span></button><button class="pbtn" id="pClr"><i class="ti ti-eraser"></i><span>Clear</span></button></div>
 </section>
 
@@ -333,6 +381,8 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <div class="row"><span class="rt"><span>Sort</span></span><div class="seg" data-set="sort"><button data-v="due">Due time</button><button data-v="new">Newest</button></div></div>
 <div class="row" style="padding-bottom:0"><span class="rt"><span>Time color</span><small>For the time shown on timed items</small></span></div>
 <div class="acr" id="tcr" style="padding-top:10px"></div>
+<div class="row" style="padding-bottom:0;border-top:.5px solid rgba(255,255,255,.06)"><span class="rt"><span>Overdue color</span><small>For items past their time</small></span></div>
+<div class="acr" id="ocr" style="padding-top:10px"></div>
 </div>
 <div class="sh"><span>Task icons</span></div>
 <div class="grp"><button class="row" role="switch" data-k="badges"><span class="rt"><span>Show task icons</span><small>Added when a task mentions one of these</small></span><span class="sw"></span></button><div class="bdl" id="bdl"></div></div>
@@ -358,12 +408,16 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <div class="row"><i class="ti ti-hand-click"></i><span class="rt"><span>Double-tap the timer</span></span><b>Pause</b></div>
 <div class="row"><i class="ti ti-arrow-bar-to-down"></i><span class="rt"><span>Swipe sheets and timer down</span></span><b>Close</b></div>
 </div>
-<div class="sh"><span>Data</span></div>
+<div class="sh"><span>Backup and data</span></div>
 <div class="grp">
+<button class="row" id="bkDl"><i class="ti ti-download"></i><span class="rt"><span>Download backup</span><small id="bkInfo">Your list, notes, photos and settings in one file</small></span></button>
+<label class="row" for="bFile"><i class="ti ti-upload"></i><span class="rt"><span>Restore from a backup file</span><small>Replaces everything on this device</small></span></label>
+<button class="row" id="bkPaste"><i class="ti ti-clipboard"></i><span class="rt"><span>Paste a backup</span><small>If you copied one instead of saving a file</small></span></button>
 <button class="row" id="clrD"><span class="rt"><span class="red">Clear completed</span></span></button>
 <button class="row" id="rst"><span class="rt"><span class="red">Reset all data</span></span></button>
 </div>
-<div class="foot">Version 0.5 · saved on this device</div>
+<input type="file" id="bFile" class="vh" accept=".json,application/json,text/plain">
+<div class="foot">Version 0.6 · saved on this device</div>
 </section>
 
 </div>
@@ -405,6 +459,27 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <button class="row red" data-a="del"><i class="ti ti-trash"></i><span>Delete</span></button>
 </div>
 <button class="cancel" id="aX">Cancel</button>
+</div>
+
+<div class="sheet svs" id="bks">
+<div class="grab"><i class="hdl"></i><div class="shh"><button class="lnk" id="bkX">Close</button><b id="bkT">Backup</b><span style="width:44px"></span></div></div>
+<div class="sbody"><p class="bkp" id="bkP"></p><textarea id="bkTxt" class="bkta" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea><button class="cta" id="bkGo">Copy backup</button></div>
+</div>
+
+<div class="phv" id="phv" role="dialog" aria-label="Photo">
+<div class="phtop"><button class="ib" id="phX" aria-label="Close"><i class="ti ti-x"></i></button><span id="phN" style="font-size:14px;color:#a6a6ab"></span><span style="width:40px"></span></div>
+<div class="phs" id="phS"><img id="phI" alt="Photo in this note"></div>
+<div class="phbot"><button class="phb" id="phDel"><i class="ti ti-trash"></i>Remove</button><button class="phb" id="phEd"><i class="ti ti-edit"></i>Edit</button></div>
+</div>
+
+<div class="ped" id="ped" role="dialog" aria-label="Edit photo">
+<div class="pedt"><button class="lnk" id="peX">Cancel</button><b id="peT">Markup</b><button class="lnk b" id="peS">Save</button></div>
+<div class="pstage" id="peStage"><canvas id="peC"></canvas></div>
+<div class="ptools">
+<div class="psub" id="peMk"><div class="pcols" id="peCols"></div><button class="pib" id="peSz" aria-label="Marker size"><span class="szd"></span></button><button class="pib" id="peU" aria-label="Undo"><i class="ti ti-arrow-back-up"></i></button></div>
+<div class="psub" id="peCr" hidden><i class="ti ti-zoom-out" aria-hidden="true"></i><input type="range" class="pz" id="peZ" min="1" max="5" step="0.01" value="1" aria-label="Zoom"><i class="ti ti-zoom-in" aria-hidden="true"></i><button class="pib" id="peR" aria-label="Reset crop"><i class="ti ti-refresh"></i></button></div>
+<div class="ptab"><button data-m="mark" class="on"><i class="ti ti-brush"></i>Marker</button><button data-m="crop"><i class="ti ti-crop"></i>Crop</button></div>
+</div>
 </div>
 
 <div class="al" id="al" role="alertdialog" aria-labelledby="alT"><div class="alb"><b id="alT"></b><p id="alM"></p><div class="alc"><button id="alN">Cancel</button><button id="alY">Clear</button></div></div></div>
@@ -451,6 +526,7 @@ const APP={
   ash:{n:'Ash',d:'Lighter gray',bg:'#18181a',card:'#232326',card2:'#2d2d31',pop:'#37373c',tx:'#f0f0f2',tx2:'#a0a0a8',tx3:'#66666d',ac:'#c8c8ce'}
 };
 const ACC=['#94a6ff','#6cc4ff','#6fd3a8','#f2b45c','#ff8a7a','#e59ad8','#ededed'];
+const OCOL=[null,'accent','#ff6b6b','#ff8a7a','#e59ad8','#6cc4ff','#6fd3a8','#ededed'];
 const TCOL=[null,'accent','#6cc4ff','#6fd3a8','#f2b45c','#ff8a7a','#e59ad8','#ededed'];
 const TH={
   graphite:{n:'Graphite',d:'Thin ring · bubble',bg:'#0d0e10',ac:'#e9e9ec',sub:'#7d7f87',st:'ring',tk:'bubble',w:4},
@@ -461,7 +537,7 @@ const TH={
 };
 const FZ={s:.93,m:1,l:1.1},CP={compact:9,cozy:13},RD={sharp:6,soft:14,round:22};
 const PF={sans:'-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif',serif:'"New York","Iowan Old Style",Georgia,serif',mono:'ui-monospace,"SF Mono",Menlo,monospace'};
-const DEF={app:'midnight',accent:null,fz:'m',dens:'cozy',corner:'soft',preview:true,labels:true,groups:true,showDone:true,sort:'due',padFont:'sans',timeColor:null,rotate:'off',ret:'done',badges:true,sim:true,theme:'ember',len:25};
+const DEF={app:'midnight',accent:null,fz:'m',dens:'cozy',corner:'soft',preview:true,labels:true,groups:true,showDone:true,sort:'due',padFont:'sans',timeColor:null,ovColor:null,rotate:'off',ret:'done',badges:true,sim:true,theme:'ember',len:25};
 
 /* ---------- Data ---------- */
 const KEY='notes.v3';
@@ -470,9 +546,10 @@ return[mk({title:'Pick up dry cleaning',body:'Ticket 4471 · they close at 7',du
 function seedSaved(){const n=N();return[{id:50,text:'Book club picks\n- Piranesi\n- The Overstory\n- Tomorrow, and Tomorrow, and Tomorrow',updated:n-26*H},{id:51,text:'Apartment questions\nParking included? Pet deposit? Lease length and renewal terms.',updated:n-3*864e5}]}
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!s||!s.items)s={items:seed(),stats:{d:'',n:0,m:0},nid:100,pad:'Packing list\n- charger\n- running shoes\n\nCall back Dana about Saturday'};
-s.set=Object.assign({},DEF,s.set);if(!APP[s.set.app])s.set.app='midnight';if(!Array.isArray(s.saved))s.saved=seedSaved();if(s.padId===undefined)s.padId=null;return s}
+s.set=Object.assign({},DEF,s.set);if(!APP[s.set.app])s.set.app='midnight';if(!Array.isArray(s.saved))s.saved=seedSaved();if(s.padId===undefined)s.padId=null;if(!Array.isArray(s.padPhotos))s.padPhotos=[];s.saved.forEach(x=>{if(!Array.isArray(x.photos))x.photos=[]});return s}
 let S=load();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let REV=0;
+const save=()=>{REV++;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 let F='all',Q='',tab=0,FL=S.set.len,FT=null,T=null,tI=null;
 const tf=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -489,7 +566,7 @@ function curApp(){const ks=Object.keys(APP),r=S.set.rotate;if(!r||r==='off')retu
 if(r==='open')return ks[(S.rot||0)%ks.length];
 return ks[Math.floor((N()-new Date().getTimezoneOffset()*M)/ROT[r])%ks.length]}
 function applyLook(){const key=curApp(),a=APP[key],st=R.style;R.dataset.app=key;for(const k of['bg','card','card2','pop','tx','tx2','tx3'])st.setProperty('--'+k,a[k]);
-st.setProperty('--ac',S.set.accent||a.ac);st.setProperty('--fz',FZ[S.set.fz]);st.setProperty('--cp',CP[S.set.dens]+'px');st.setProperty('--r',RD[S.set.corner]+'px');st.setProperty('--pf',PF[S.set.padFont]);st.setProperty('--tcol',S.set.timeColor==='accent'?'var(--ac)':(S.set.timeColor||'var(--tx2)'));
+st.setProperty('--ac',S.set.accent||a.ac);st.setProperty('--fz',FZ[S.set.fz]);st.setProperty('--cp',CP[S.set.dens]+'px');st.setProperty('--r',RD[S.set.corner]+'px');st.setProperty('--pf',PF[S.set.padFont]);st.setProperty('--tcol',S.set.timeColor==='accent'?'var(--ac)':(S.set.timeColor||'var(--tx2)'));st.setProperty('--ovcol',S.set.ovColor==='accent'?'var(--ac)':(S.set.ovColor||'var(--warn)'));
 R.classList.toggle('nolab',!S.set.labels);R.classList.toggle('nopv',!S.set.preview);R.classList.toggle('sim',S.set.sim&&!FULL);
 q('#simH').hidden=q('#simG').hidden=FULL;
 if(TOP){document.documentElement.style.background=a.bg;document.body.style.background=a.bg;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=a.bg}}
@@ -608,25 +685,53 @@ if(a==='focus'){FT=i.id;setTab(1)}
 if(a==='del')setTimeout(()=>del(i.id),150)});
 
 /* ---------- Notepad ---------- */
+/* ---------- Photo storage: kept in IndexedDB so photos don't fill the small text storage ---------- */
+const PDB=(()=>{let dbp=null;
+const open=()=>dbp||(dbp=new Promise((res,rej)=>{let r;try{r=indexedDB.open('notes-photos',1)}catch(e){return rej(e)}r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+const run=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('p',mode),rq=fn(t.objectStore('p'));t.oncomplete=()=>res(rq?rq.result:undefined);t.onerror=t.onabort=()=>rej(t.error)}));
+return{get:k=>run('readonly',s=>s.get(k)),put:(k,v)=>run('readwrite',s=>s.put(v,k)),del:k=>run('readwrite',s=>s.delete(k)),keys:()=>run('readonly',s=>s.getAllKeys()),clear:()=>run('readwrite',s=>s.clear())}})();
+const PURL=new Map();
+async function photoBlob(id){const r=await PDB.get(id);return r?new Blob([r.b],{type:r.t}):null}
+async function photoURL(id){if(PURL.has(id))return PURL.get(id);const b=await photoBlob(id);if(!b)return null;const u=URL.createObjectURL(b);PURL.set(id,u);return u}
+const newPid=()=>'p'+N().toString(36)+Math.random().toString(36).slice(2,7);
+const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('That file isn\'t a photo this phone can open.'));im.src=src});
+async function storeCanvas(c,qual=.88){const b=await new Promise(r=>c.toBlob(r,'image/jpeg',qual));if(!b)throw new Error('Couldn\'t save the photo.');const id=newPid();await PDB.put(id,{t:'image/jpeg',b:await b.arrayBuffer(),w:c.width,h:c.height});return id}
+async function importFile(f){const u=URL.createObjectURL(f);try{const im=await loadImg(u);const k=Math.min(1,2048/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);const id=await storeCanvas(c);c.width=c.height=0;return id}finally{URL.revokeObjectURL(u)}}
+let stripKey='';
+function renderStrip(){const ids=S.padPhotos||[],key=ids.join();if(key===stripKey)return;stripKey=key;const el=q('#pStrip');el.hidden=!ids.length;
+el.innerHTML=ids.map((id,i)=>`<button class="pth" data-i="${i}" aria-label="Open photo ${i+1}"><img alt=""></button>`).join('');
+const imgs=el.querySelectorAll('img');ids.forEach((id,i)=>photoURL(id).then(u=>{if(u&&imgs[i])imgs[i].src=u}).catch(()=>{}))}
+
 const pad=q('#pad');pad.value=S.pad||'';
 const curSaved=()=>S.padId?S.saved.find(x=>x.id===S.padId)||null:null;
-const isDirty=()=>{const cs=curSaved();return cs?cs.text!==pad.value:!!pad.value.trim()};
-function padMeta(){const t=pad.value,cs=curSaved();
-q('#pMeta').textContent=t.trim()?`${words(t)} words · ${t.length} characters`:'Empty';
-q('#pSt').textContent=cs?(cs.text!==t?'Unsaved changes':'Saved '+when(cs.updated).replace(/^Today, /,'at ')):(t.trim()?'Not saved yet':'New page');
-const c=q('#pCnt');c.textContent=S.saved.length;c.hidden=!S.saved.length}
+const sameP=(a,b)=>(a||[]).join()===(b||[]).join();
+const isDirty=()=>{const cs=curSaved();return cs?(cs.text!==pad.value||!sameP(cs.photos,S.padPhotos)):(!!pad.value.trim()||!!S.padPhotos.length)};
+function padMeta(){const t=pad.value,cs=curSaved(),np=S.padPhotos.length,ph=np?`${np} photo${np>1?'s':''}`:'';
+q('#pMeta').textContent=t.trim()?`${words(t)} words · ${t.length} characters`+(ph?' · '+ph:''):(ph||'Empty');
+q('#pSt').textContent=cs?(isDirty()?'Unsaved changes':'Saved '+when(cs.updated).replace(/^Today, /,'at ')):((t.trim()||np)?'Not saved yet':'New page');
+const c=q('#pCnt');c.textContent=S.saved.length;c.hidden=!S.saved.length;renderStrip()}
 padMeta();
 let pT;pad.addEventListener('input',()=>{S.pad=pad.value;padMeta();clearTimeout(pT);pT=setTimeout(save,300)});
 const selAll=()=>{pad.focus();pad.select();toast('Text selected · use Copy from the menu')};
-q('#pCopy').onclick=()=>{if(!pad.value.trim())return toast('Nothing to copy yet');try{navigator.clipboard.writeText(pad.value).then(()=>toast('Copied'),selAll)}catch(e){selAll()}};
-q('#pSave').onclick=()=>{const t=pad.value;if(!t.trim())return toast('Write something first');let cs=curSaved();
-if(cs){if(cs.text===t)return toast('No changes to save');cs.text=t;cs.updated=N();toast('Note updated')}else{cs={id:++S.nid,text:t,updated:N()};S.saved.unshift(cs);S.padId=cs.id;toast('Saved to your notes')}save();padMeta()};
-q('#pClr').onclick=()=>{if(!pad.value)return toast('This page is already empty');
-ask('Are you sure you want to clear this note?','Everything on this page will be erased. Saved notes stay saved.','Clear',()=>{pad.value='';S.pad='';S.padId=null;save();padMeta();toast('Page cleared')})};
-function loadPage(s){pad.value=s?s.text:'';S.pad=pad.value;S.padId=s?s.id:null;save();padMeta();closeSheet()}
+const blobToDataURL=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)});
+async function toPng(blob){const u=URL.createObjectURL(blob);try{const im=await loadImg(u);const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const p=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;return p}finally{URL.revokeObjectURL(u)}}
+function copyText(t,msg){try{navigator.clipboard.writeText(t).then(()=>toast(msg||'Copied'),selAll)}catch(e){selAll()}}
+q('#pCopy').onclick=()=>{const text=pad.value,ids=[...S.padPhotos];if(!text.trim()&&!ids.length)return toast('Nothing to copy yet');
+if(!ids.length)return copyText(text);
+if(!window.ClipboardItem||!navigator.clipboard||!navigator.clipboard.write)return copyText(text,'Copied the text. This browser can\'t copy photos.');
+const blobs=Promise.all(ids.map(id=>photoBlob(id).catch(()=>null))).then(a=>a.filter(Boolean));
+const html=blobs.then(async bs=>{const urls=await Promise.all(bs.map(blobToDataURL));return new Blob([(text.trim()?`<div>${esc(text).replace(/\n/g,'<br>')}</div>`:'')+urls.map(u=>`<p><img src="${u}" style="max-width:100%"></p>`).join('')],{type:'text/html'})});
+const png=blobs.then(bs=>toPng(bs[0]));
+const parts={'text/html':html,'image/png':png};if(text.trim())parts['text/plain']=new Blob([text],{type:'text/plain'});
+try{navigator.clipboard.write([new ClipboardItem(parts)]).then(()=>toast(text.trim()?`Copied text and ${ids.length} photo${ids.length>1?'s':''}`:`Copied ${ids.length} photo${ids.length>1?'s':''}`),()=>text.trim()?copyText(text,'Copied the text only. Photos couldn\'t be copied here.'):toast('Photos couldn\'t be copied here.'))}catch(e){text.trim()?copyText(text,'Copied the text only.'):toast('Photos couldn\'t be copied here.')}};
+q('#pSave').onclick=()=>{const t=pad.value;if(!t.trim()&&!S.padPhotos.length)return toast('Write something first');let cs=curSaved();
+if(cs){if(!isDirty())return toast('No changes to save');cs.text=t;cs.photos=[...S.padPhotos];cs.updated=N();toast('Note updated')}else{cs={id:++S.nid,text:t,photos:[...S.padPhotos],updated:N()};S.saved.unshift(cs);S.padId=cs.id;toast('Saved to your notes')}save();padMeta()};
+q('#pClr').onclick=()=>{if(!pad.value&&!S.padPhotos.length)return toast('This page is already empty');
+ask('Are you sure you want to clear this note?','Everything on this page will be erased, including photos. Saved notes stay saved.','Clear',()=>{pad.value='';S.pad='';S.padId=null;S.padPhotos=[];save();padMeta();toast('Page cleared')})};
+function loadPage(s){pad.value=s?s.text:'';S.pad=pad.value;S.padId=s?s.id:null;S.padPhotos=s?[...(s.photos||[])]:[];save();padMeta();closeSheet()}
 function guard(fn){if(isDirty())ask('Change note without saving?',curSaved()?'Your edits to this note haven\'t been saved.':'What you\'ve typed on this page hasn\'t been saved.','Change',fn);else fn()}
 function renderSaved(){const a=[...S.saved].sort((x,y)=>y.updated-x.updated);
-q('#svList').innerHTML=a.length?a.map(s=>{const first=s.text.trim().split('\n')[0];return`<div class="row svr${s.id===S.padId?' cur':''}" data-id="${s.id}" role="button" tabindex="0"><span class="rt"><span>${esc(first.slice(0,80))}</span><small>${when(s.updated)} · ${words(s.text)} words</small></span><button class="ib svd" aria-label="Delete saved note"><i class="ti ti-trash"></i></button></div>`}).join(''):`<div class="empty" style="padding:40px 20px"><b>No saved notes yet</b>Write on the Notes page and tap Save note.</div>`}
+q('#svList').innerHTML=a.length?a.map(s=>{const first=s.text.trim().split('\n')[0]||'Photo note',np=(s.photos||[]).length;return`<div class="row svr${s.id===S.padId?' cur':''}" data-id="${s.id}" role="button" tabindex="0"><span class="rt"><span>${esc(first.slice(0,80))}</span><small>${when(s.updated)} · ${words(s.text)} words${np?` · ${np} photo${np>1?'s':''}`:''}</small></span><button class="ib svd" aria-label="Delete saved note"><i class="ti ti-trash"></i></button></div>`}).join(''):`<div class="empty" style="padding:40px 20px"><b>No saved notes yet</b>Write on the Notes page and tap Save note.</div>`}
 q('#pSaved').onclick=()=>{renderSaved();openSheet('#svs')};
 q('#svNew').onclick=()=>guard(()=>loadPage(null));
 q('#svList').addEventListener('click',e=>{const r=e.target.closest('.svr');if(!r)return;const id=+r.dataset.id,s=S.saved.find(x=>x.id===id);if(!s)return;
@@ -634,9 +739,132 @@ if(e.target.closest('.svd')){const k=S.saved.indexOf(s),wasCur=S.padId===id;S.sa
 toast('Saved note deleted',()=>{S.saved.splice(k,0,s);if(wasCur)S.padId=id;save();renderSaved();padMeta()});return}
 if(id===S.padId)return closeSheet();guard(()=>loadPage(s))});
 
+/* ---------- Photos in notes ---------- */
+function photosChanged(){const cs=curSaved();if(cs&&cs.text===pad.value){cs.photos=[...S.padPhotos];cs.updated=N()}save();padMeta()}
+async function addFiles(fs){fs=fs.filter(f=>!f.type||f.type.startsWith('image/'));if(!fs.length)return;toast(fs.length>1?`Adding ${fs.length} photos…`:'Adding photo…');let n=0,err='';
+for(const f of fs){try{S.padPhotos.push(await importFile(f));n++}catch(e){err=e.message||'Couldn\'t add that photo.'}}
+if(n){photosChanged();toast(n>1?`${n} photos added`:'Photo added');requestAnimationFrame(()=>{const st=q('#pStrip');st.scrollLeft=st.scrollWidth})}else if(err)toast(err)}
+q('#pFile').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs)});
+pad.addEventListener('paste',e=>{const d=e.clipboardData;if(!d)return;const fs=[...d.files].filter(f=>f.type.startsWith('image/'));if(fs.length&&!d.getData('text/plain')){e.preventDefault();addFiles(fs)}});
+q('#pStrip').addEventListener('click',e=>{const b=e.target.closest('.pth');if(b)openViewer(+b.dataset.i)});
+
+/* Full-screen viewer: pinch or double-tap to zoom, swipe sideways between photos, swipe down to close */
+let PV=-1;const VZ={s:1,x:0,y:0,ptr:new Map(),a:null,lastTap:0};const phS=q('#phS'),phI=q('#phI');
+function vzApply(anim){phI.style.transition=anim?'transform .22s':'none';phI.style.transform=`translate(${VZ.x}px,${VZ.y}px) scale(${VZ.s})`}
+function vzReset(anim){VZ.s=1;VZ.x=VZ.y=0;vzApply(anim)}
+async function openViewer(i){const id=S.padPhotos[i];if(!id)return;PV=i;pad.blur();vzReset(false);phI.src=await photoURL(id)||'';q('#phN').textContent=S.padPhotos.length>1?`${i+1} of ${S.padPhotos.length}`:'';q('#phv').classList.add('on')}
+function closeViewer(){q('#phv').classList.remove('on');PV=-1}
+q('#phX').onclick=closeViewer;
+q('#phDel').onclick=()=>{const i=PV,id=S.padPhotos[i];if(id==null)return;closeViewer();S.padPhotos.splice(i,1);photosChanged();toast('Photo removed',()=>{S.padPhotos.splice(Math.min(i,S.padPhotos.length),0,id);photosChanged()})};
+q('#phEd').onclick=()=>openEditor();
+const sxy=(el,e)=>{const r=el.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+phS.addEventListener('pointerdown',e=>{try{phS.setPointerCapture(e.pointerId)}catch(_){}const p=sxy(phS,e);VZ.ptr.set(e.pointerId,p);
+if(VZ.ptr.size===2){const[a,b]=[...VZ.ptr.values()];VZ.a={k:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},s0:VZ.s,x0:VZ.x,y0:VZ.y}}
+else if(VZ.ptr.size===1)VZ.a={k:'one',p0:p,x0:VZ.x,y0:VZ.y,dx:0,dy:0}});
+phS.addEventListener('pointermove',e=>{if(!VZ.ptr.has(e.pointerId)||!VZ.a)return;const p=sxy(phS,e);VZ.ptr.set(e.pointerId,p);const A=VZ.a;
+if(A.k==='pinch'&&VZ.ptr.size>=2){const[a,b]=[...VZ.ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},ns=Math.max(1,Math.min(5,A.s0*d/A.d0)),r=ns/A.s0;VZ.s=ns;VZ.x=m.x-(A.m0.x-A.x0)*r;VZ.y=m.y-(A.m0.y-A.y0)*r;vzApply(false)}
+else if(A.k==='one'){A.dx=p.x-A.p0.x;A.dy=p.y-A.p0.y;if(VZ.s>1.01){VZ.x=A.x0+A.dx;VZ.y=A.y0+A.dy;vzApply(false)}else if(A.dy>0&&A.dy>Math.abs(A.dx)){phI.style.transition='none';phI.style.transform=`translateY(${A.dy}px) scale(${1-Math.min(A.dy,300)/1500})`}}});
+const vzUp=e=>{if(!VZ.ptr.has(e.pointerId))return;VZ.ptr.delete(e.pointerId);const A=VZ.a;
+if(A&&A.k==='pinch'){if(VZ.ptr.size===1){const p=[...VZ.ptr.values()][0];VZ.a={k:'one',p0:p,x0:VZ.x,y0:VZ.y,dx:0,dy:0,moved:true}}else{VZ.a=null;if(VZ.s<1.05)vzReset(true)}return}
+if(VZ.ptr.size)return;VZ.a=null;if(!A)return;
+if(VZ.s<=1.01){if(A.dy>110&&A.dy>Math.abs(A.dx)){closeViewer();return}
+if(Math.abs(A.dx)>70&&Math.abs(A.dx)>Math.abs(A.dy)){const ni=PV+(A.dx<0?1:-1);if(ni>=0&&ni<S.padPhotos.length){openViewer(ni);return}}
+vzReset(true)}
+if(!A.moved&&Math.abs(A.dx)<8&&Math.abs(A.dy)<8){const t=N();if(t-VZ.lastTap<300){VZ.lastTap=0;if(VZ.s>1.01)vzReset(true);else{const z=2.5;VZ.x=A.p0.x-A.p0.x*z;VZ.y=A.p0.y-A.p0.y*z;VZ.s=z;vzApply(true)}}else VZ.lastTap=t}};
+phS.addEventListener('pointerup',vzUp);phS.addEventListener('pointercancel',vzUp);
+
+/* Photo editor: marker and crop (with zoom). Saves a new copy inside this note only. */
+const PCOLS=['#ff3b30','#ffd60a','#30d158','#0a84ff','#ffffff','#111111'],PSZ=[.005,.011,.022];
+const PE={W:null,hist:[],mode:'mark',col:0,sz:1,idx:-1,f0:1,ox:0,oy:0,z:1,cr:null,sw:0,sh:0,dpr:1,act:null,ptr:new Map(),dirty:false};
+const peC=q('#peC'),peSt=q('#peStage');
+q('#peCols').innerHTML=PCOLS.map((c,i)=>`<button class="pcol${i?'':' on'}" data-i="${i}" style="background:${c}" aria-label="Marker color ${i+1}"></button>`).join('');
+function szDot(){const d=q('#peSz .szd'),px=[6,11,17][PE.sz];d.style.width=d.style.height=px+'px';d.style.background=PCOLS[PE.col]}
+function peFit(){if(!PE.W)return;const r=peSt.getBoundingClientRect(),d=Math.min(3,window.devicePixelRatio||1),W=PE.W,m=PE.mode==='crop'?28:12;
+PE.sw=r.width;PE.sh=r.height;PE.dpr=d;peC.width=Math.round(r.width*d);peC.height=Math.round(r.height*d);
+PE.f0=Math.min((r.width-2*m)/W.width,(r.height-2*m)/W.height);PE.z=1;PE.ox=(r.width-W.width*PE.f0)/2;PE.oy=(r.height-W.height*PE.f0)/2;
+PE.cr={x:PE.ox,y:PE.oy,w:W.width*PE.f0,h:W.height*PE.f0};q('#peZ').value=1;peDraw()}
+let peRaf=0;const peReq=()=>{if(!peRaf)peRaf=requestAnimationFrame(()=>{peRaf=0;peDraw()})};
+function peDraw(){const c=peC.getContext('2d'),W=PE.W;c.setTransform(PE.dpr,0,0,PE.dpr,0,0);c.clearRect(0,0,PE.sw,PE.sh);if(!W)return;const s=PE.f0*PE.z;
+c.imageSmoothingQuality='high';c.drawImage(W,PE.ox,PE.oy,W.width*s,W.height*s);if(PE.mode!=='crop')return;const k=PE.cr;
+c.fillStyle='rgba(0,0,0,.6)';c.beginPath();c.rect(0,0,PE.sw,PE.sh);c.rect(k.x,k.y,k.w,k.h);c.fill('evenodd');
+c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1;c.beginPath();for(let i=1;i<3;i++){c.moveTo(k.x+k.w*i/3,k.y);c.lineTo(k.x+k.w*i/3,k.y+k.h);c.moveTo(k.x,k.y+k.h*i/3);c.lineTo(k.x+k.w,k.y+k.h*i/3)}c.stroke();
+c.strokeStyle='#fff';c.lineWidth=1.5;c.strokeRect(k.x,k.y,k.w,k.h);c.lineWidth=4;c.lineCap='round';c.lineJoin='round';const L=Math.min(20,k.w/3,k.h/3);c.beginPath();
+[[k.x,k.y,1,1],[k.x+k.w,k.y,-1,1],[k.x,k.y+k.h,1,-1],[k.x+k.w,k.y+k.h,-1,-1]].forEach(([x,y,a,b])=>{c.moveTo(x+a*L,y);c.lineTo(x,y);c.lineTo(x,y+b*L)});c.stroke()}
+const toImg=p=>{const s=PE.f0*PE.z;return{x:(p.x-PE.ox)/s,y:(p.y-PE.oy)/s}};
+const penW=()=>Math.max(2,Math.max(PE.W.width,PE.W.height)*PSZ[PE.sz]);
+function peHist(){const W=PE.W,c=document.createElement('canvas');c.width=W.width;c.height=W.height;c.getContext('2d').drawImage(W,0,0);PE.hist.push(c);if(PE.hist.length>8){const o=PE.hist.shift();o.width=o.height=0}}
+function peZoomAt(p,nz){nz=Math.max(1,Math.min(5,nz));const r=nz/PE.z;PE.ox=p.x-(p.x-PE.ox)*r;PE.oy=p.y-(p.y-PE.oy)*r;PE.z=nz;q('#peZ').value=nz;PE.dirty=true;peReq()}
+function peApplyCrop(){if(PE.mode!=='crop'||!PE.W)return;const W=PE.W,s=PE.f0*PE.z,k=PE.cr;
+let x0=Math.round(Math.max(0,(k.x-PE.ox)/s)),y0=Math.round(Math.max(0,(k.y-PE.oy)/s)),x1=Math.round(Math.min(W.width,(k.x+k.w-PE.ox)/s)),y1=Math.round(Math.min(W.height,(k.y+k.h-PE.oy)/s));
+if(x1-x0<8||y1-y0<8)return;if(x0===0&&y0===0&&x1===W.width&&y1===W.height)return;
+peHist();const c=document.createElement('canvas');c.width=x1-x0;c.height=y1-y0;c.getContext('2d').drawImage(W,x0,y0,c.width,c.height,0,0,c.width,c.height);W.width=W.height=0;PE.W=c;PE.dirty=true}
+function peMode(m){if(m===PE.mode)return;peApplyCrop();PE.mode=m;qa('.ptab button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));q('#peMk').hidden=m!=='mark';q('#peCr').hidden=m!=='crop';q('#peT').textContent=m==='crop'?'Crop':'Markup';peFit()}
+peSt.addEventListener('pointerdown',e=>{if(!PE.W)return;try{peSt.setPointerCapture(e.pointerId)}catch(_){}const p=sxy(peSt,e);PE.ptr.set(e.pointerId,p);
+if(PE.mode==='mark'){if(PE.ptr.size>1)return;peHist();PE.dirty=true;const ip=toImg(p),c=PE.W.getContext('2d');c.fillStyle=PCOLS[PE.col];c.beginPath();c.arc(ip.x,ip.y,penW()/2,0,Math.PI*2);c.fill();PE.act={k:'draw',last:ip};peReq();return}
+if(PE.ptr.size===2){const[a,b]=[...PE.ptr.values()];PE.act={k:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},z0:PE.z,ox0:PE.ox,oy0:PE.oy};return}
+const k=PE.cr,cs=[[k.x,k.y],[k.x+k.w,k.y],[k.x,k.y+k.h],[k.x+k.w,k.y+k.h]],ci=cs.findIndex(([x,y])=>Math.hypot(p.x-x,p.y-y)<30);
+PE.act=ci>=0?{k:'corner',i:ci,p0:p,r0:{...k}}:{k:'pan',p0:p,ox0:PE.ox,oy0:PE.oy}});
+peSt.addEventListener('pointermove',e=>{if(!PE.ptr.has(e.pointerId))return;const p=sxy(peSt,e);PE.ptr.set(e.pointerId,p);const A=PE.act;if(!A)return;
+if(A.k==='draw'){const ip=toImg(p),c=PE.W.getContext('2d');c.strokeStyle=PCOLS[PE.col];c.lineWidth=penW();c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(A.last.x,A.last.y);c.lineTo(ip.x,ip.y);c.stroke();A.last=ip;peReq()}
+else if(A.k==='pinch'&&PE.ptr.size>=2){const[a,b]=[...PE.ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},nz=Math.max(1,Math.min(5,A.z0*d/A.d0)),r=nz/A.z0;PE.z=nz;PE.ox=m.x-(A.m0.x-A.ox0)*r;PE.oy=m.y-(A.m0.y-A.oy0)*r;q('#peZ').value=nz;PE.dirty=true;peReq()}
+else if(A.k==='pan'){PE.ox=A.ox0+p.x-A.p0.x;PE.oy=A.oy0+p.y-A.p0.y;PE.dirty=true;peReq()}
+else if(A.k==='corner'){const r=A.r0,dx=p.x-A.p0.x,dy=p.y-A.p0.y,MN=48,lo=6;let x0=r.x,y0=r.y,x1=r.x+r.w,y1=r.y+r.h;
+if(A.i%2===0)x0=Math.min(x1-MN,Math.max(lo,x0+dx));else x1=Math.max(x0+MN,Math.min(PE.sw-lo,x1+dx));
+if(A.i<2)y0=Math.min(y1-MN,Math.max(lo,y0+dy));else y1=Math.max(y0+MN,Math.min(PE.sh-lo,y1+dy));PE.cr={x:x0,y:y0,w:x1-x0,h:y1-y0};PE.dirty=true;peReq()}});
+const peUp=e=>{PE.ptr.delete(e.pointerId);const A=PE.act;if(A&&A.k==='pinch'&&PE.ptr.size===1){const p=[...PE.ptr.values()][0];PE.act={k:'pan',p0:p,ox0:PE.ox,oy0:PE.oy};return}if(!PE.ptr.size)PE.act=null};
+peSt.addEventListener('pointerup',peUp);peSt.addEventListener('pointercancel',peUp);
+peSt.addEventListener('wheel',e=>{if(PE.mode!=='crop')return;e.preventDefault();peZoomAt(sxy(peSt,e),PE.z*(e.deltaY<0?1.1:1/1.1))},{passive:false});
+q('#peZ').addEventListener('input',e=>{const k=PE.cr;peZoomAt({x:k.x+k.w/2,y:k.y+k.h/2},+e.target.value)});
+q('#peCols').addEventListener('click',e=>{const b=e.target.closest('.pcol');if(!b)return;PE.col=+b.dataset.i;qa('.pcol').forEach(x=>x.classList.toggle('on',x===b));szDot()});
+q('#peSz').onclick=()=>{PE.sz=(PE.sz+1)%3;szDot()};
+q('#peU').onclick=()=>{if(!PE.hist.length)return toast('Nothing to undo');PE.W.width=PE.W.height=0;PE.W=PE.hist.pop();peFit()};
+q('#peR').onclick=()=>peFit();
+qa('.ptab button').forEach(b=>b.onclick=()=>peMode(b.dataset.m));
+async function openEditor(){const i=PV,id=S.padPhotos[i];let b=null;try{b=await photoBlob(id)}catch(e){}if(!b)return toast('That photo couldn\'t be opened.');
+const u=URL.createObjectURL(b);try{const im=await loadImg(u);const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);PE.W=c}catch(e){return toast('That photo couldn\'t be opened.')}finally{URL.revokeObjectURL(u)}
+PE.hist=[];PE.idx=i;PE.mode='mark';PE.dirty=false;PE.act=null;PE.ptr.clear();qa('.ptab button').forEach(x=>x.classList.toggle('on',x.dataset.m==='mark'));q('#peMk').hidden=false;q('#peCr').hidden=true;q('#peT').textContent='Markup';szDot();
+q('#ped').classList.add('on');requestAnimationFrame(peFit)}
+function closeEditor(){q('#ped').classList.remove('on');setTimeout(()=>{PE.hist.forEach(c=>c.width=c.height=0);PE.hist=[];if(PE.W){PE.W.width=PE.W.height=0;PE.W=null}peDraw()},330)}
+q('#peX').onclick=()=>{if(PE.dirty||PE.hist.length)ask('Discard your edits?','The photo stays the way it was.','Discard',closeEditor);else closeEditor()};
+q('#peS').onclick=async()=>{peApplyCrop();if(!PE.dirty&&!PE.hist.length)return closeEditor();const btn=q('#peS');if(btn.dataset.busy)return;btn.dataset.busy=1;
+try{const id=await storeCanvas(PE.W,.9);S.padPhotos[PE.idx]=id;photosChanged();phI.src=await photoURL(id)||'';vzReset(false);closeEditor();toast('Photo saved in this note')}catch(e){toast('Couldn\'t save the photo. Try again.')}finally{delete btn.dataset.busy}};
+window.addEventListener('resize',()=>{if(q('#ped').classList.contains('on'))peFit()});
+
+/* ---------- Backup and restore ---------- */
+function abToB64(ab){const u=new Uint8Array(ab);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+function b64ToAb(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
+const allPhotoIds=()=>{const ids=new Set(S.padPhotos||[]);S.saved.forEach(x=>(x.photos||[]).forEach(i=>ids.add(i)));return ids};
+const IN_APP=/iPhone|iPad|iPod/.test(navigator.userAgent)&&!/Safari\//.test(navigator.userAgent);
+let BK=null;
+async function prepBackup(){const rev=REV,photos={};for(const id of allPhotoIds()){try{const r=await PDB.get(id);if(r)photos[id]={t:r.t,w:r.w,h:r.h,d:abToB64(r.b)}}catch(e){}}
+const text=JSON.stringify({app:'notes',v:1,at:N(),data:S,photos}),d=new Date(),pad2=n=>String(n).padStart(2,'0'),name=`notes-backup-${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}.json`;
+BK={rev,name,text,np:Object.keys(photos).length,file:new File([text],name,{type:'application/json'})};
+const kb=text.length/1024;q('#bkInfo').textContent=`${S.items.length} list items, ${S.saved.length} saved notes, ${BK.np} photo${BK.np===1?'':'s'} · ${kb>1024?(kb/1024).toFixed(1)+' MB':Math.max(1,Math.round(kb))+' KB'}`;return BK}
+function openBk(mode){const ex=mode==='export';q('#bkT').textContent=ex?'Save your backup':'Paste a backup';
+q('#bkP').textContent=ex?'This phone didn\'t open the save menu. Copy the backup and keep it somewhere safe, like a note in another app or an email to yourself. To bring it back, use Paste a backup in Settings.':'Paste the backup you copied earlier, then tap Restore.';
+const ta=q('#bkTxt');ta.readOnly=ex;ta.value=ex?(BK.text.length>4000?BK.text.slice(0,4000)+'…':BK.text):'';q('#bkGo').textContent=ex?'Copy backup':'Restore';q('#bks').dataset.mode=mode;openSheet('#bks');if(!ex)setTimeout(()=>ta.focus(),350)}
+q('#bkX').onclick=closeSheet;
+q('#bkGo').onclick=()=>{if(q('#bks').dataset.mode==='export'){const ta=q('#bkTxt');try{navigator.clipboard.writeText(BK.text).then(()=>toast('Backup copied'),()=>{ta.value=BK.text;ta.focus();ta.select();toast('Backup selected · use Copy from the menu')})}catch(e){ta.value=BK.text;ta.select()}return}
+readBackup(q('#bkTxt').value)};
+q('#bkDl').onclick=async()=>{const fresh=BK&&BK.rev===REV;let b=BK;if(!fresh){q('#bkInfo').textContent='Preparing…';b=await prepBackup()}
+if(navigator.canShare&&navigator.share){let ok=false;try{ok=navigator.canShare({files:[b.file]})}catch(e){}
+if(ok){try{await navigator.share({files:[b.file],title:b.name});toast('Backup saved');return}catch(e){if(e&&e.name==='AbortError')return;if(e&&e.name==='NotAllowedError'&&!fresh){toast('Backup ready. Tap Download backup again to save it.');return}}}}
+if(!IN_APP){const a=document.createElement('a');a.href=URL.createObjectURL(b.file);a.download=b.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast('Backup downloaded');return}
+openBk('export')};
+q('#bkPaste').onclick=()=>openBk('import');
+q('#bFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{readBackup(await f.text())}catch(err){toast('Couldn\'t read that file.')}});
+function readBackup(text){let o=null;try{o=JSON.parse(String(text).trim())}catch(e){}
+if(!o||o.app!=='notes'||!o.data||!Array.isArray(o.data.items))return toast('That isn\'t a Notes backup.');
+const np=Object.keys(o.photos||{}).length,when2=new Date(o.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+ask('Replace everything with this backup?',`Backup from ${when2}: ${o.data.items.length} list items, ${(o.data.saved||[]).length} saved notes, ${np} photo${np===1?'':'s'}. What's on this device now will be replaced.`,'Restore',async()=>{
+try{localStorage.setItem(KEY,JSON.stringify(o.data))}catch(e){return toast('Not enough space on this device to restore.')}
+let photoErr=false;try{await PDB.clear();for(const[id,p]of Object.entries(o.photos||{}))await PDB.put(id,{t:p.t,w:p.w,h:p.h,b:b64ToAb(p.d)})}catch(e){photoErr=true}
+PURL.forEach(u=>URL.revokeObjectURL(u));PURL.clear();stripKey='';BK=null;
+S=load();FL=S.set.len;pad.value=S.pad||'';padMeta();closeSheet();upd();toast(photoErr?'Restored, but some photos couldn\'t be saved.':'Backup restored')})}
+
 /* ---------- Tabs, with swipe between screens ---------- */
 const trk=q('#trk');
-function setTab(t){tab=t;trk.style.transform=`translateX(${-t*25}%)`;qa('.tab').forEach((b,k)=>b.classList.toggle('on',k===t));q('#fab').classList.toggle('off',t!==0);if(t!==2)pad.blur();if(t===1)renderFocus();if(t===3)renderSet()}
+function setTab(t){tab=t;trk.style.transform=`translateX(${-t*25}%)`;qa('.tab').forEach((b,k)=>b.classList.toggle('on',k===t));q('#fab').classList.toggle('off',t!==0);if(t!==2)pad.blur();if(t===1)renderFocus();if(t===3){renderSet();prepBackup().catch(()=>{})}}
 qa('.tab').forEach(b=>b.onclick=()=>setTab(+b.dataset.t));
 let ts=null;
 trk.addEventListener('pointerdown',e=>{if(e.target.closest('.cw,.chips,.dial,input,textarea,.seg,.stp,.acr'))return;ts={x:e.clientX,y:e.clientY,m:null,w:R.offsetWidth,id:e.pointerId,dx:0}});
@@ -665,7 +893,8 @@ const tm=q('#tm'),C=741.4;
 function applyTheme(){const t=TH[S.set.theme];tm.style.setProperty('--tb',t.bg);tm.style.setProperty('--ta',t.ac);tm.style.setProperty('--tsb',t.sub);
 ['st-ring','st-bar','st-min','tk-bubble','tk-label','tk-card'].forEach(c=>tm.classList.remove(c));tm.classList.add('st-'+t.st,'tk-'+t.tk);qa('#tm circle').forEach(c=>c.style.strokeWidth=t.w);q('#tmN').textContent=t.n}
 function paintTask(){const tk=q('#tk'),t=TH[S.set.theme],i=T&&T.task?find(T.task):null;if(!i){tk.innerHTML='';tk.hidden=true;return}tk.hidden=false;
-tk.innerHTML=t.tk==='bubble'?`<span class="bub"><i class="ti ti-target"></i><span>${esc(i.title)}</span></span>`:t.tk==='label'?`<small>Working on</small><div class="lt">${esc(i.title)}</div>`:`<div class="tc2"><span>${esc(i.title)}</span><button class="chk${i.done?' on':''}" id="tkChk" aria-label="Mark done"><i class="ti ti-check"></i></button></div>`;
+const bl=badges(i.title);
+tk.innerHTML=t.tk==='bubble'?`<span class="bub">${bl||'<i class="ti ti-target"></i>'}<span>${esc(i.title)}</span></span>`:t.tk==='label'?`<small>Working on</small><div class="lt">${bl}${esc(i.title)}</div>`:`<div class="tc2"><span>${bl}${esc(i.title)}</span><button class="chk${i.done?' on':''}" id="tkChk" aria-label="Mark done"><i class="ti ti-check"></i></button></div>`;
 const c=q('#tkChk');if(c)c.onclick=()=>{setDone(i.id,!i.done);paintTask()}}
 function startFocus(min,task){T={total:min*M,endAt:N()+min*M,rem:min*M,run:true,task,fin:false};applyTheme();paintTask();tm.classList.remove('fin','q','paused','min');tm.classList.add('on');q('#mini').classList.remove('on');
 q('#tmPlay i').className='ti ti-player-pause';clearInterval(tI);tI=setInterval(tick,250);tick()}
@@ -699,12 +928,14 @@ const shown=curApp();q('#rotNote').textContent=S.set.rotate==='off'?'Cycles thro
 q('#apList').innerHTML=Object.entries(APP).map(([k,x])=>`<button class="row ap${shown===k?' on':''}" data-k="${k}">${sw(x.bg,x.ac)}<span class="rt"><span>${x.n}</span><small>${x.d}</small></span><i class="ti ti-check ck"></i></button>`).join('');
 const curA=S.set.accent||APP[S.set.app].ac;q('#acr').innerHTML=ACC.map(c=>`<button data-c="${c}" class="${c===curA?'on':''}" style="background:${c}" aria-label="Accent ${c}"></button>`).join('');
 const a0=APP[S.set.app];q('#tcr').innerHTML=TCOL.map(c=>{const col=c===null?a0.tx2:c==='accent'?(S.set.accent||a0.ac):c;const lbl=c===null?'Default gray':c==='accent'?'Match accent':'Time color '+c;return`<button data-t="${c===null?'':c}" class="${(S.set.timeColor||'')===(c||'')?'on ':''}${c==='accent'?'tcd':''}" style="background:${col}" aria-label="${lbl}">${c==='accent'?'<i class="ti ti-palette"></i>':''}</button>`}).join('');
+q('#ocr').innerHTML=OCOL.map(c=>{const col=c===null?'#f0b25a':c==='accent'?(S.set.accent||a0.ac):c;const lbl=c===null?'Default amber':c==='accent'?'Match accent':'Overdue color '+c;return`<button data-t="${c===null?'':c}" class="${(S.set.ovColor||'')===(c||'')?'on ':''}${c==='accent'?'tcd':''}" style="background:${col}" aria-label="${lbl}">${c==='accent'?'<i class="ti ti-palette"></i>':''}</button>`}).join('');
 q('#thList').innerHTML=Object.entries(TH).map(([k,x])=>`<button class="row th${S.set.theme===k?' on':''}" data-k="${k}">${sw(x.bg,x.ac)}<span class="rt"><span>${x.n}</span><small>${x.d}</small></span><i class="ti ti-check ck"></i></button>`).join('');
 q('#bdl').innerHTML=BADGE.map(b=>`<div>${bdg(b[0])}<span>${b[1]}</span></div>`).join('');
 q('#sLen').textContent=S.set.len+' min';qa('#sS [role=switch]').forEach(b=>b.setAttribute('aria-checked',!!S.set[b.dataset.k]));qa('.seg[data-set]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.set[sg.dataset.set])))}
 const upd=()=>{save();applyLook();renderSet();render();retKey()};
 q('#apList').addEventListener('click',e=>{const r=e.target.closest('.ap');if(!r)return;S.set.app=r.dataset.k;S.set.accent=null;S.set.rotate='off';upd()});
 q('#acr').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;S.set.accent=b.dataset.c;upd()});
+q('#ocr').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.set.ovColor=b.dataset.t||null;upd()});
 q('#tcr').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.set.timeColor=b.dataset.t||null;upd()});
 q('#thList').addEventListener('click',e=>{const r=e.target.closest('.th');if(!r)return;S.set.theme=r.dataset.k;save();renderSet();if(T){applyTheme();paintTask()}});
 qa('#sS [role=switch]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;S.set[k]=!S.set[k];upd()});
@@ -713,7 +944,7 @@ qa('[data-len]').forEach(b=>b.onclick=()=>{S.set.len=Math.max(5,Math.min(180,S.s
 q('#pvGo').onclick=()=>startFocus(1,(S.items.find(i=>!i.done)||{}).id||null);
 q('#clrD').onclick=()=>{const n=S.items.filter(i=>i.done).length;if(!n)return toast('Nothing to clear');
 ask(`Clear ${n} completed note${n>1?'s':''}?`,'They\'ll be removed for good.','Clear',()=>{S.items=S.items.filter(i=>!i.done);render();toast(`Cleared ${n} completed`)})};
-q('#rst').onclick=()=>ask('Reset all data?','Notes, saved notepad pages and settings go back to the starting examples.','Reset',()=>{try{localStorage.removeItem(KEY)}catch(e){}S=load();FL=S.set.len;pad.value=S.pad;padMeta();upd();toast('Data reset')});
+q('#rst').onclick=()=>ask('Reset all data?','Your list, saved notes, photos and settings go back to the starting examples. Download a backup first if you want to keep them.','Reset',()=>{try{localStorage.removeItem(KEY)}catch(e){}PDB.clear().catch(()=>{});PURL.forEach(u=>URL.revokeObjectURL(u));PURL.clear();stripKey='';S=load();FL=S.set.len;pad.value=S.pad;padMeta();upd();toast('Data reset')});
 
 /* ---------- Keyboard ---------- */
 function retKey(){const t=S.set.ret==='done'?'done':'enter';q('#pad').setAttribute('enterkeyhint',t);q('#eB').setAttribute('enterkeyhint',t)}
@@ -730,6 +961,8 @@ if(TOP&&location.protocol==='https:'&&'serviceWorker'in navigator)navigator.serv
 /* ---------- Start ---------- */
 if(S.set.rotate==='open'){S.rot=(S.rot||0)+1;save()}
 applyLook();retKey();render();setTab(0);renderSet();
+/* Remove photos no note uses any more (left over from deleted or edited photos) */
+setTimeout(()=>PDB.keys().then(ks=>{const keep=allPhotoIds();ks.filter(k=>!keep.has(k)).forEach(k=>PDB.del(k).catch(()=>{}))}).catch(()=>{}),3000);
 setInterval(()=>{if(S.set.rotate!=='off'&&curApp()!==R.dataset.app){applyLook();if(tab===3)renderSet()}if(!g&&!cur)render()},6e4);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();if(T)tick()}});
 })();
