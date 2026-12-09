@@ -1,5 +1,5 @@
 /* Keeps the app working offline. Pages load fresh when online and fall back to the saved copy when not. */
-const CACHE = 'notes-v7';
+const CACHE = 'notes-v9';
 const CORE = ['/', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/vendor/icons.css'];
 
 self.addEventListener('install', e => {
@@ -21,9 +21,11 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  // Accounts, sync, photos and shared pages always go to the network
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/s/')) return;
 
   // The app page: try the network first so updates show up, use the saved copy when offline
-  if (req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+  if (url.pathname === '/' || url.pathname === '/index.html') {
     e.respondWith((async () => {
       try {
         const res = await withTimeout(fetch(req), 4000);

@@ -4,3 +4,4 @@ ios/Payload/
 *.ipa
 .DS_Store
 __pycache__/
+web/node_modules/

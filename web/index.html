@@ -12,13 +12,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="vendor/icons.css?v=7">
+<link rel="stylesheet" href="vendor/icons.css?v=8">
 <title>Notes</title>
 <style>
 html,body{margin:0;min-height:100%;background:#101113;overscroll-behavior:none}
 body{display:flex;justify-content:center;align-items:flex-start;padding:20px 0}
 body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
-.ln{--bg:#101113;--card:#1a1b1e;--card2:#25262b;--pop:#2e2f35;--tx:#eeeef0;--tx2:#9b9da6;--tx3:#5f6169;--ac:#94a6ff;--ok:#3fae72;--bad:#e5484d;--warn:#f0b25a;--fz:1;--cp:13px;--r:14px;--pf:-apple-system,sans-serif;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);position:relative;width:100%;height:760px;max-width:430px;margin:0 auto;background:var(--bg);color:var(--tx);border-radius:28px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.35;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;color-scheme:dark;caret-color:#fff;accent-color:#fff;transition:background .3s}
+.ln{--bg:#101113;--card:#1a1b1e;--card2:#25262b;--pop:#2e2f35;--tx:#eeeef0;--tx2:#9b9da6;--tx3:#5f6169;--ac:#94a6ff;--ok:#3fae72;--bad:#e5484d;--warn:#f0b25a;--fz:1;--cp:13px;--r:14px;--pf:-apple-system,sans-serif;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);position:relative;width:100%;height:760px;max-width:430px;margin:0 auto;background:var(--bg);color:var(--tx);border-radius:28px;overflow:hidden;overflow:clip;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.35;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;color-scheme:dark;caret-color:#fff;accent-color:#fff;transition:background .3s}
 .ln.sim{--sat:50px;--sab:28px}
 .ln.full{height:100vh;height:100dvh;max-width:none;border-radius:0}
 .ln *{box-sizing:border-box}
@@ -162,8 +162,20 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .foot{text-align:center;color:var(--tx3);font-size:12px;margin-top:22px}
 #sP{display:flex;flex-direction:column}
 .padw{flex:1;display:flex;flex-direction:column;background:var(--card);border-radius:var(--r);padding:14px 16px;min-height:0}
-#pad{flex:1;resize:none;font-family:var(--pf);font-size:calc(17px*var(--fz));line-height:1.55;min-height:260px;color:var(--tx)}
-#pad::placeholder{color:var(--tx3)}
+#pad{flex:1;min-height:260px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;cursor:text;font-family:var(--pf);font-size:calc(17px*var(--fz));line-height:1.55;color:var(--tx);caret-color:#fff}
+#pad.emp::before{content:attr(data-ph);color:var(--tx3);pointer-events:none}
+#pad .lk{color:var(--ac);text-decoration:none;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ln .fin{background:var(--card2);border-radius:12px;height:48px;padding:0 14px;font-size:16px;color:var(--tx)}
+.ln .fin::placeholder{color:var(--tx3)}
+.shths{display:flex;flex-wrap:wrap;gap:12px;padding:2px 2px 4px}
+.ln .shth{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.ln .shth i{width:12px;height:12px;border-radius:50%;display:block}
+.ln .shth.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--tx)}
+.shurl{background:var(--card2);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--ac);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.shrow{display:flex;gap:8px}
+.ln .sbody .pbtn{background:var(--card2)}
+.ln .pbtn.lm,.ln .pbtn.lm i{color:var(--ac)}
+.ln .row .ti.red{color:var(--bad)}
 .pmeta{font-size:12px;color:var(--tx3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pmrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px}
 .ln .padd{flex:none;display:flex;align-items:center;gap:5px;color:var(--tx2);font-size:13px;padding:4px 0 4px 6px;cursor:pointer}
@@ -375,13 +387,15 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 
 <section class="scr" id="sP">
 <header class="hd"><div><div class="dt" id="pSt">New page</div><h1>Notes</h1></div><button class="ib" id="pSaved" aria-label="Saved notes"><i class="ti ti-bookmarks"></i><span class="bdg" id="pCnt"></span></button></header>
-<div class="padw"><textarea id="pad" placeholder="Start writing…" spellcheck="true" enterkeyhint="done"></textarea><div class="pstrip" id="pStrip" hidden></div><div class="pmrow"><div class="pmeta" id="pMeta"></div><label class="padd" for="pFile"><i class="ti ti-photo-plus"></i><span>Add photo</span></label></div></div>
+<div class="padw"><div id="pad" class="emp" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Start writing…" spellcheck="true" enterkeyhint="done" autocapitalize="sentences"></div><div class="pstrip" id="pStrip" hidden></div><div class="pmrow"><div class="pmeta" id="pMeta"></div><label class="padd" for="pFile"><i class="ti ti-photo-plus"></i><span>Add photo</span></label></div></div>
 <input type="file" id="pFile" class="vh" accept="image/*" multiple>
 <div class="pact"><button class="pbtn" id="pCopy"><i class="ti ti-copy"></i><span>Copy</span></button><button class="pbtn" id="pSave"><i class="ti ti-circle-plus"></i><span>Save note</span></button><button class="pbtn" id="pClr"><i class="ti ti-eraser"></i><span>Clear</span></button></div>
 </section>
 
 <section class="scr" id="sS">
 <header class="hd"><div><div class="dt">Make it yours</div><h1>Settings</h1></div></header>
+<div class="sh"><span>Account</span></div>
+<div class="grp" id="acG"></div>
 <div class="sh"><span>App theme</span></div>
 <div class="grp" style="margin-bottom:10px"><div class="rowc"><span class="rt"><span>Rotate themes</span><small id="rotNote">Cycles through every theme</small></span><div class="seg" data-set="rotate"><button data-v="off">Off</button><button data-v="open">Each open</button><button data-v="hour">Hourly</button><button data-v="day">Daily</button><button data-v="week">Weekly</button></div></div></div>
 <div class="grp" id="apList"></div>
@@ -440,7 +454,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <button class="row" id="rst"><span class="rt"><span class="red">Reset all data</span></span></button>
 </div>
 <input type="file" id="bFile" class="vh" accept=".json,application/json,text/plain">
-<div class="foot">Version 0.6 · saved on this device</div>
+<div class="foot">Version 0.8</div>
 </section>
 
 </div>
@@ -505,6 +519,29 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 </div>
 </div>
 
+<div class="sheet svs" id="lks">
+<div class="grab"><i class="hdl"></i><div class="shh"><button class="lnk" id="lkX">Cancel</button><b id="lkT">Add link</b><button class="lnk b" id="lkGo">Add</button></div></div>
+<div class="sbody"><input id="lkTx" class="fin" placeholder="Text to show" autocomplete="off"><input id="lkU" class="fin" type="url" inputmode="url" placeholder="Link, like example.com" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"><div class="err" id="lkE" hidden></div>
+<div class="shrow" id="lkEd" hidden><button class="pbtn" id="lkOpen"><i class="ti ti-external-link"></i><span>Open link</span></button><button class="pbtn" id="lkRm"><i class="ti ti-unlink"></i><span>Remove link</span></button></div></div>
+</div>
+
+<div class="sheet svs" id="shs">
+<div class="grab"><i class="hdl"></i><div class="shh"><button class="lnk" id="shX">Cancel</button><b id="shT">Share as a page</b><button class="lnk b" id="shGo">Create link</button></div></div>
+<div class="sbody">
+<input id="shTitle" class="fin" placeholder="Title (optional)" maxlength="120" autocomplete="off">
+<div class="lbl">Page theme · <span id="shThN"></span></div>
+<div class="shths" id="shTh"></div>
+<button class="row" role="switch" id="shL" aria-checked="true"><span class="rt"><span>Include links</span><small>Linked words open their link</small></span><span class="sw"></span></button>
+<button class="row" role="switch" id="shP" aria-checked="true"><span class="rt"><span>Include photos</span></span><span class="sw"></span></button>
+<div id="shLive" hidden style="display:flex;flex-direction:column;gap:10px"><div class="lbl">Anyone with this link can view the page. It updates when you edit the note.</div><div class="shurl" id="shUrl"></div><div class="shrow"><button class="pbtn" id="shCopy"><i class="ti ti-copy"></i><span>Copy link</span></button><button class="pbtn" id="shStop"><i class="ti ti-unlink"></i><span class="red">Stop sharing</span></button></div></div>
+</div>
+</div>
+
+<div class="sheet svs" id="acs">
+<div class="grab"><i class="hdl"></i><div class="shh"><button class="lnk" id="acX">Cancel</button><b id="acT">Create account</b><button class="lnk b" id="acGo">Create</button></div></div>
+<form class="sbody" id="acF" autocomplete="on"><input id="acU" class="fin" name="username" placeholder="Username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"><input id="acP" class="fin" name="password" type="password" placeholder="Password" autocomplete="new-password" enterkeyhint="go"><div class="err" id="acE" hidden></div><p class="bkp" id="acNote"></p><button type="submit" hidden></button></form>
+</div>
+
 <div class="al" id="al" role="alertdialog" aria-labelledby="alT"><div class="alb"><b id="alT"></b><p id="alM"></p><div class="alc" id="alC"></div></div></div>
 
 <div class="tm st-ring tk-bubble" id="tm">
@@ -519,13 +556,15 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <div class="tmh">Double-tap to pause · swipe down to minimize</div>
 <div class="tmq"><div class="tqh">End this session?</div><div class="tqs" id="tqS"></div><button class="cta" id="tmEnd">End session</button><button class="lnk" id="tmKeep">Keep going</button></div>
 </div>
-<div class="kbbar" id="kbbar"><button class="kbadd" id="kbAdd" aria-label="Add photo" hidden><i class="ti ti-photo-plus"></i></button><button class="kbdone" id="kbDone">Done</button></div>
+<div class="kbbar" id="kbbar"><button class="kbadd" id="kbLink" aria-label="Add link" hidden><i class="ti ti-link"></i></button><button class="kbadd" id="kbAdd" aria-label="Add photo" hidden><i class="ti ti-photo-plus"></i></button><button class="kbdone" id="kbDone">Done</button></div>
 <div class="hind"></div>
 </div>
 
 <script>
 (()=>{
 const R=document.getElementById('ln'),q=s=>R.querySelector(s),qa=s=>R.querySelectorAll(s);
+/* Focusing a field inside a sheet can scroll the app frame itself; keep it pinned */
+R.addEventListener('scroll',()=>{if(R.scrollTop||R.scrollLeft){R.scrollTop=0;R.scrollLeft=0}});
 const H=36e5,M=6e4,N=()=>Date.now();
 
 /* Full screen when opened directly on a phone (or as a home-screen app); framed preview otherwise */
@@ -549,7 +588,7 @@ const APP={
   teal:{n:'Lagoon',d:'Dark teal',bg:'#0a1414',card:'#131f1f',card2:'#1b2a2a',pop:'#243636',tx:'#e4f0ef',tx2:'#88a19f',tx3:'#506665',ac:'#4fd1c5'},
   ash:{n:'Ash',d:'Lighter gray',bg:'#18181a',card:'#232326',card2:'#2d2d31',pop:'#37373c',tx:'#f0f0f2',tx2:'#a0a0a8',tx3:'#66666d',ac:'#c8c8ce'}
 };
-const ACC=['#94a6ff','#6cc4ff','#6fd3a8','#f2b45c','#ff8a7a','#e59ad8','#ededed'];
+const ACCENTS=['#94a6ff','#6cc4ff','#6fd3a8','#f2b45c','#ff8a7a','#e59ad8','#ededed'];
 const OCOL=[null,'accent','#ff6b6b','#ff8a7a','#e59ad8','#6cc4ff','#6fd3a8','#ededed'];
 const TCOL=[null,'accent','#6cc4ff','#6fd3a8','#f2b45c','#ff8a7a','#e59ad8','#ededed'];
 const TH={
@@ -561,7 +600,7 @@ const TH={
 };
 const FZ={s:.93,m:1,l:1.1},CP={compact:9,cozy:13},RD={sharp:6,soft:14,round:22};
 const PF={sans:'-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif',serif:'"New York","Iowan Old Style",Georgia,serif',mono:'ui-monospace,"SF Mono",Menlo,monospace'};
-const DEF={app:'midnight',accent:null,fz:'m',dens:'cozy',corner:'soft',preview:true,labels:true,groups:true,showDone:true,sort:'due',padFont:'sans',timeColor:null,ovColor:null,rotate:'off',ret:'done',badges:true,sim:true,theme:'ember',len:25,tmY:0,tmBy:0};
+const DEF={app:'midnight',accent:null,fz:'m',dens:'cozy',corner:'soft',preview:true,labels:true,groups:true,showDone:true,sort:'due',padFont:'sans',timeColor:null,ovColor:null,copyMode:'text',rotate:'off',ret:'done',badges:true,sim:true,theme:'ember',len:25,tmY:0,tmBy:0};
 
 /* ---------- Data ---------- */
 const KEY='notes.v3';
@@ -573,7 +612,12 @@ if(!s||!s.items)s={items:seed(),stats:{d:'',n:0,m:0},nid:100,pad:'Packing list\n
 s.set=Object.assign({},DEF,s.set);if(!APP[s.set.app])s.set.app='midnight';if(!Array.isArray(s.saved))s.saved=seedSaved();if(s.padId===undefined)s.padId=null;if(!Array.isArray(s.padPhotos))s.padPhotos=[];s.saved.forEach(x=>{if(!Array.isArray(x.photos))x.photos=[]});if(!Array.isArray(s.plan))s.plan=[];return s}
 let S=load();
 let REV=0;
-const save=()=>{REV++;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const AK='notes.acct';let ACC=null;try{ACC=JSON.parse(localStorage.getItem(AK)||'null')}catch(e){}
+function saveAcc(){try{ACC?localStorage.setItem(AK,JSON.stringify(ACC)):localStorage.removeItem(AK)}catch(e){}}
+let APPLYING=false,pushT=0,pushing=false,pushAgain=false;
+const saveLocal=()=>{REV++;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{saveLocal();schedPush()};
+function nid(){S.nid=Math.max((S.nid||0)+1,Date.now()*10+Math.floor(Math.random()*10));return S.nid}
 
 let F='all',Q='',tab=0,FL=S.set.len,FT=null,T=null,tI=null;
 const tf=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -613,7 +657,7 @@ q('#fch').hidden=!gr;const open=S.items.filter(i=>!i.done),od=open.filter(i=>i.d
 q('#sub').textContent=`${open.length} open`+(td?` · ${td} due today`:'')+(od?` · ${od} overdue`:'');
 q('#dt').textContent=new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});q('#clk').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/,'');save()}
 
-let tT;function toast(m,undo){const t=q('#toast');t.querySelector('span').textContent=m;const b=t.querySelector('button');b.hidden=!undo;b.onclick=()=>{undo&&undo();t.classList.remove('on')};t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),4000)}
+let tT;function toast(m,undo,label){const t=q('#toast');t.querySelector('span').textContent=m;const b=t.querySelector('button');b.hidden=!undo;b.textContent=label||'Undo';b.onclick=()=>{undo&&undo();t.classList.remove('on')};t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),4000)}
 function dlg(title,msg,btns){q('#alT').textContent=title;q('#alM').textContent=msg;const c=q('#alC');c.innerHTML='';btns.forEach(b=>{const el=document.createElement('button');el.textContent=b.label;if(b.role)el.dataset.role=b.role;el.onclick=()=>{q('#al').classList.remove('on');b.fn&&b.fn()};c.appendChild(el)});q('#al').classList.add('on')}
 function ask(title,msg,yes,fn){dlg(title,msg,[{label:'Cancel',role:'cancel'},{label:yes,role:'danger',fn}])}
 
@@ -693,7 +737,7 @@ q('#eSv').onclick=()=>{let t=q('#eT').value.trim(),b=q('#eB').value.trim();if(!t
 if(!t){q('#eErr').hidden=false;q('#eT').focus();return}
 const rep=ED.due==null?'':ED.rep;
 if(ED.id)Object.assign(find(ED.id),{title:t,body:b,due:ED.due,pinned:ED.pinned,rep});
-else S.items.unshift({id:++S.nid,title:t,body:b,due:ED.due,done:false,pinned:ED.pinned,rep,created:N()});
+else S.items.unshift({id:nid(),title:t,body:b,due:ED.due,done:false,pinned:ED.pinned,rep,created:N()});
 const msg=ED.id?'Saved':ED.due!=null?'Added for '+when(ED.due):'Note added';closeSheet();render();toast(msg)};
 q('#eDel').onclick=()=>{const id=ED.id;closeSheet();setTimeout(()=>del(id),200)};
 q('#fab').onclick=()=>openEdit(null);
@@ -703,7 +747,7 @@ let AID;function openActs(id){AID=id;const i=find(id);q('#aTitle').textContent=i
 q('#acts').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=find(AID);closeSheet();if(!i)return;
 if(a==='pin'){i.pinned=!i.pinned;render();toast(i.pinned?'Pinned':'Unpinned')}
 if(a==='edit')setTimeout(()=>openEdit(i.id),260);
-if(a==='dup'){S.items.unshift({...i,id:++S.nid,title:i.title+' copy',done:false,created:N()});render();toast('Duplicated')}
+if(a==='dup'){S.items.unshift({...i,id:nid(),title:i.title+' copy',done:false,created:N()});render();toast('Duplicated')}
 if(a==='snz'){i.due=rnd(Math.max(i.due,N())+H);render();toast('Moved to '+when(i.due))}
 if(a==='done')setDone(i.id,!i.done);
 if(a==='focus'){addToPlan(i.id);setTab(1)}
@@ -716,7 +760,8 @@ const open=()=>dbp||(dbp=new Promise((res,rej)=>{let r;try{r=indexedDB.open('not
 const run=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('p',mode),rq=fn(t.objectStore('p'));t.oncomplete=()=>res(rq?rq.result:undefined);t.onerror=t.onabort=()=>rej(t.error)}));
 return{get:k=>run('readonly',s=>s.get(k)),put:(k,v)=>run('readwrite',s=>s.put(v,k)),del:k=>run('readwrite',s=>s.delete(k)),keys:()=>run('readonly',s=>s.getAllKeys()),clear:()=>run('readwrite',s=>s.clear())}})();
 const PURL=new Map();
-async function photoBlob(id){const r=await PDB.get(id);return r?new Blob([r.b],{type:r.t}):null}
+async function photoBlob(id){const r=await PDB.get(id);if(r)return new Blob([r.b],{type:r.t});const h=S.photoRemote&&S.photoRemote[id];if(!h)return null;
+try{const res=await fetch('/api/img?h='+h);if(!res.ok)return null;const b=await res.arrayBuffer();await PDB.put(id,{t:'image/jpeg',b,w:0,h:0});return new Blob([b],{type:'image/jpeg'})}catch(e){return null}}
 async function photoURL(id){if(PURL.has(id))return PURL.get(id);const b=await photoBlob(id);if(!b)return null;const u=URL.createObjectURL(b);PURL.set(id,u);return u}
 const newPid=()=>'p'+N().toString(36)+Math.random().toString(36).slice(2,7);
 const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('That file isn\'t a photo this phone can open.'));im.src=src});
@@ -727,31 +772,67 @@ function renderStrip(){const ids=S.padPhotos||[],key=ids.join();if(key===stripKe
 el.innerHTML=ids.map((id,i)=>`<button class="pth" data-i="${i}" aria-label="Open photo ${i+1}"><img alt=""></button>`).join('');
 const imgs=el.querySelectorAll('img');ids.forEach((id,i)=>photoURL(id).then(u=>{if(u&&imgs[i])imgs[i].src=u}).catch(()=>{}))}
 
-const pad=q('#pad');pad.value=S.pad||'';
+/* ---------- Notes editor: plain text plus links, stored as [text](url) ---------- */
+const pad=q('#pad');
+try{pad.contentEditable='plaintext-only'}catch(e){}
+if(pad.contentEditable!=='plaintext-only')pad.contentEditable='true';
+const LINK_RE=/\[([^\]\n]{1,400})\]\(((?:https?:\/\/|mailto:|tel:)[^\s)]{1,2000})\)|(https?:\/\/[^\s<]{2,2000})/g;
+function mkLink(text,url){const a=document.createElement('a');a.className='lk';a.href=url;a.dataset.href=url;a.contentEditable='false';a.tabIndex=-1;a.textContent=text;return a}
+function textToNodes(t){const f=document.createDocumentFragment();let last=0,m;LINK_RE.lastIndex=0;
+while((m=LINK_RE.exec(t))){if(m.index>last)f.appendChild(document.createTextNode(t.slice(last,m.index)));
+if(m[1]!==undefined)f.appendChild(mkLink(m[1],m[2]));else{let u=m[3];const tr=u.match(/[.,!?;:)\]'"]+$/);if(tr)u=u.slice(0,-tr[0].length);f.appendChild(mkLink(u,u));if(tr)f.appendChild(document.createTextNode(tr[0]))}
+last=LINK_RE.lastIndex}
+if(last<t.length)f.appendChild(document.createTextNode(t.slice(last)));
+if(t.endsWith('\n'))f.appendChild(document.createElement('br'));return f}
+const cleanLinkText=s=>s.replace(/\[/g,'(').replace(/\]/g,')').replace(/\s+/g,' ');
+const cleanUrl=u=>u.replace(/\(/g,'%28').replace(/\)/g,'%29').replace(/\s/g,'');
+function nodesToText(root){let out='';
+const walk=n=>{for(const c of n.childNodes){
+if(c.nodeType===3)out+=c.nodeValue.replace(/ /g,' ');
+else if(c.nodeType===1){const tag=c.tagName;
+if(tag==='BR'){if(c===n.lastChild&&n!==root||c===root.lastChild)continue;out+='\n'}
+else if(tag==='A'&&c.dataset.href){const tx=c.textContent,h=c.dataset.href;out+=tx===h?h:`[${cleanLinkText(tx)}](${cleanUrl(h)})`}
+else if(tag==='DIV'||tag==='P'){if(out&&!out.endsWith('\n'))out+='\n';walk(c)}
+else walk(c)}}};
+walk(root);return out}
+Object.defineProperty(pad,'value',{configurable:true,get(){return nodesToText(pad)},set(v){v=String(v||'');pad.textContent='';pad.appendChild(textToNodes(v));pad.classList.toggle('emp',!v)}});
+pad.value=S.pad||'';
+const plainT=t=>t.replace(/\[([^\]\n]{1,400})\]\([^\s)]+\)/g,'$1');
+const copyPlain=t=>t.replace(/\[([^\]\n]{1,400})\]\(([^\s)]+)\)/g,'$1 ($2)');
+function linkHtml(t){let out='',last=0,m;LINK_RE.lastIndex=0;const a=(h,l)=>`<a href="${esc(h)}">${esc(l)}</a>`;
+while((m=LINK_RE.exec(t))){out+=esc(t.slice(last,m.index));if(m[1]!==undefined)out+=a(m[2],m[1]);else out+=a(m[3],m[3]);last=LINK_RE.lastIndex}
+return out+esc(t.slice(last))}
 const curSaved=()=>S.padId?S.saved.find(x=>x.id===S.padId)||null:null;
 const sameP=(a,b)=>(a||[]).join()===(b||[]).join();
 const isDirty=()=>{const cs=curSaved();return cs?(cs.text!==pad.value||!sameP(cs.photos,S.padPhotos)):(!!pad.value.trim()||!!S.padPhotos.length)};
-function padMeta(){const t=pad.value,cs=curSaved(),np=S.padPhotos.length,ph=np?`${np} photo${np>1?'s':''}`:'';
-q('#pMeta').textContent=t.trim()?`${words(t)} words · ${t.length} characters`+(ph?' · '+ph:''):(ph||'Empty');
-q('#pSt').textContent=cs?(isDirty()?'Unsaved changes':'Saved '+when(cs.updated).replace(/^Today, /,'at ')):((t.trim()||np)?'Not saved yet':'New page');
+function padMeta(){const t=pad.value,pt=plainT(t),cs=curSaved(),np=S.padPhotos.length,ph=np?`${np} photo${np>1?'s':''}`:'';
+q('#pMeta').textContent=pt.trim()?`${words(pt)} words · ${pt.length} characters`+(ph?' · '+ph:''):(ph||'Empty');
+q('#pSt').textContent=cs&&cs.share&&cs.share.id?(isDirty()?'Shared · updating…':'Shared · live'):cs?(isDirty()?'Unsaved changes':'Saved '+when(cs.updated).replace(/^Today, /,'at ')):((t.trim()||np)?'Not saved yet':'New page');
 const c=q('#pCnt');c.textContent=S.saved.length;c.hidden=!S.saved.length;renderStrip()}
 padMeta();
-let pT;pad.addEventListener('input',()=>{S.pad=pad.value;padMeta();clearTimeout(pT);pT=setTimeout(save,300)});
+let pT;pad.addEventListener('input',()=>{S.pad=pad.value;pad.classList.toggle('emp',!S.pad);padMeta();clearTimeout(pT);pT=setTimeout(save,300);liveSync()});
+const padChanged=()=>pad.dispatchEvent(new Event('input',{bubbles:true}));
 function flushPad(){S.pad=pad.value;clearTimeout(pT);save()}
-const selAll=()=>{pad.focus();pad.select();toast('Text selected · use Copy from the menu')};
+const selAll=()=>{pad.focus();const r=document.createRange();r.selectNodeContents(pad);const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Text selected · use Copy from the menu')};
 const blobToDataURL=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)});
 async function toPng(blob){const u=URL.createObjectURL(blob);try{const im=await loadImg(u);const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const p=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;return p}finally{URL.revokeObjectURL(u)}}
 function copyText(t,msg){try{navigator.clipboard.writeText(t).then(()=>toast(msg||'Copied'),selAll)}catch(e){selAll()}}
-q('#pCopy').onclick=()=>{const text=pad.value,ids=[...S.padPhotos];if(!text.trim()&&!ids.length)return toast('Nothing to copy yet');
-if(!ids.length)return copyText(text);
-if(!window.ClipboardItem||!navigator.clipboard||!navigator.clipboard.write)return copyText(text,'Copied the text. This browser can\'t copy photos.');
+const pCopy=q('#pCopy');let lpT=0,lpFired=false;
+function renderCopyBtn(){const lm=S.set.copyMode==='link';pCopy.querySelector('i').className='ti '+(lm?'ti-link':'ti-copy');pCopy.querySelector('span').textContent=lm?'Copy link':'Copy';pCopy.classList.toggle('lm',lm)}
+pCopy.addEventListener('pointerdown',()=>{lpFired=false;clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;S.set.copyMode=S.set.copyMode==='link'?'text':'link';save();renderCopyBtn();try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}toast(S.set.copyMode==='link'?'Copy now makes a shareable link · hold to switch back':'Copy now copies the text')},500)});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>pCopy.addEventListener(ev,()=>clearTimeout(lpT)));
+pCopy.addEventListener('contextmenu',e=>e.preventDefault());
+pCopy.onclick=()=>{if(lpFired){lpFired=false;return}if(S.set.copyMode==='link')return shareTap();
+const text=pad.value,ids=[...S.padPhotos];if(!text.trim()&&!ids.length)return toast('Nothing to copy yet');
+if(!ids.length)return copyText(copyPlain(text));
+if(!window.ClipboardItem||!navigator.clipboard||!navigator.clipboard.write)return copyText(copyPlain(text),'Copied the text. This browser can\'t copy photos.');
 const blobs=Promise.all(ids.map(id=>photoBlob(id).catch(()=>null))).then(a=>a.filter(Boolean));
-const html=blobs.then(async bs=>{const urls=await Promise.all(bs.map(blobToDataURL));return new Blob([(text.trim()?`<div>${esc(text).replace(/\n/g,'<br>')}</div>`:'')+urls.map(u=>`<p><img src="${u}" style="max-width:100%"></p>`).join('')],{type:'text/html'})});
+const html=blobs.then(async bs=>{const urls=await Promise.all(bs.map(blobToDataURL));return new Blob([(text.trim()?`<div>${linkHtml(text).replace(/\n/g,'<br>')}</div>`:'')+urls.map(u=>`<p><img src="${u}" style="max-width:100%"></p>`).join('')],{type:'text/html'})});
 const png=blobs.then(bs=>toPng(bs[0]));
-const parts={'text/html':html,'image/png':png};if(text.trim())parts['text/plain']=new Blob([text],{type:'text/plain'});
-try{navigator.clipboard.write([new ClipboardItem(parts)]).then(()=>toast(text.trim()?`Copied text and ${ids.length} photo${ids.length>1?'s':''}`:`Copied ${ids.length} photo${ids.length>1?'s':''}`),()=>text.trim()?copyText(text,'Copied the text only. Photos couldn\'t be copied here.'):toast('Photos couldn\'t be copied here.'))}catch(e){text.trim()?copyText(text,'Copied the text only.'):toast('Photos couldn\'t be copied here.')}};
+const parts={'text/html':html,'image/png':png};if(text.trim())parts['text/plain']=new Blob([copyPlain(text)],{type:'text/plain'});
+try{navigator.clipboard.write([new ClipboardItem(parts)]).then(()=>toast(text.trim()?`Copied text and ${ids.length} photo${ids.length>1?'s':''}`:`Copied ${ids.length} photo${ids.length>1?'s':''}`),()=>text.trim()?copyText(copyPlain(text),'Copied the text only. Photos couldn\'t be copied here.'):toast('Photos couldn\'t be copied here.'))}catch(e){text.trim()?copyText(copyPlain(text),'Copied the text only.'):toast('Photos couldn\'t be copied here.')}};
 function savePadNote(explicit){const t=pad.value;if(!t.trim()&&!S.padPhotos.length){if(explicit)toast('Write something first');return false}let cs=curSaved();
-if(cs){if(!isDirty()){if(explicit)toast('No changes to save');return true}cs.text=t;cs.photos=[...S.padPhotos];cs.updated=N();toast('Note updated')}else{cs={id:++S.nid,text:t,photos:[...S.padPhotos],updated:N()};S.saved.unshift(cs);S.padId=cs.id;toast('Saved to your notes')}save();padMeta();return true}
+if(cs){if(!isDirty()){if(explicit)toast('No changes to save');return true}cs.text=t;cs.photos=[...S.padPhotos];cs.updated=N();toast('Note updated')}else{cs={id:nid(),text:t,photos:[...S.padPhotos],updated:N()};S.saved.unshift(cs);S.padId=cs.id;toast('Saved to your notes')}save();padMeta();if(cs.share&&cs.share.id)publish(cs).catch(()=>{cs.share.pending=true;save()});return true}
 q('#pSave').onclick=()=>savePadNote(true);
 q('#pClr').onclick=()=>{if(!pad.value&&!S.padPhotos.length)return toast('This page is already empty');
 ask('Are you sure you want to clear this note?','Everything on this page will be erased, including photos. Saved notes stay saved.','Clear',()=>{pad.value='';S.pad='';S.padId=null;S.padPhotos=[];save();padMeta();toast('Page cleared')})};
@@ -766,8 +847,141 @@ if(e.target.closest('.svd')){const k=S.saved.indexOf(s),wasCur=S.padId===id;S.sa
 toast('Saved note deleted',()=>{S.saved.splice(k,0,s);if(wasCur)S.padId=id;save();renderSaved();padMeta()});return}
 if(id===S.padId)return closeSheet();guard(()=>loadPage(s))});
 
+/* ---------- Links in notes ---------- */
+function openLink(u){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener noreferrer';document.body.appendChild(a);a.click();a.remove()}
+let LR=null,LA=null,lkWasEditing=false;
+document.addEventListener('selectionchange',()=>{const s=getSelection();if(s.rangeCount&&pad.contains(s.anchorNode))LR=s.getRangeAt(0).cloneRange()});
+pad.addEventListener('mousedown',e=>{const a=e.target.closest('.lk');if(!a)return;lkWasEditing=document.activeElement===pad;if(!lkWasEditing)e.preventDefault()});
+pad.addEventListener('click',e=>{const a=e.target.closest('.lk');if(!a)return;e.preventDefault();if(lkWasEditing||document.activeElement===pad)openLinkSheet(a);else openLink(a.dataset.href);lkWasEditing=false});
+function normUrl(u){u=String(u||'').trim();if(!u)return null;if(/^(https?:\/\/|mailto:|tel:)\S+$/i.test(u))return u.replace(/^HTTP/i,m=>m.toLowerCase());if(/^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(u))return 'https://'+u;if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u))return 'mailto:'+u;return null}
+function openLinkSheet(a){LA=a||null;const sel=!LA&&LR&&!LR.collapsed&&pad.contains(LR.commonAncestorContainer)?LR.toString():'';
+q('#lkT').textContent=LA?'Edit link':'Add link';q('#lkGo').textContent=LA?'Save':'Add';
+q('#lkTx').value=LA?LA.textContent:sel.replace(/\s+/g,' ').trim();q('#lkU').value=LA?LA.dataset.href:'';q('#lkE').hidden=true;q('#lkEd').hidden=!LA;
+openSheet('#lks');setTimeout(()=>q(LA||q('#lkTx').value?'#lkU':'#lkTx').focus(),350)}
+q('#lkX').onclick=closeSheet;
+q('#lkGo').onclick=()=>{const url=normUrl(q('#lkU').value),E=q('#lkE');if(!url){E.textContent='Enter a web address, like example.com';E.hidden=false;return}
+const text=q('#lkTx').value.replace(/\s+/g,' ').trim()||url.replace(/^(https?:\/\/|mailto:|tel:)/,'');
+if(LA&&pad.contains(LA)){LA.textContent=text;LA.href=url;LA.dataset.href=url}
+else{const a=mkLink(text,url);let r=LR&&pad.contains(LR.commonAncestorContainer)?LR:null;if(!r){r=document.createRange();r.selectNodeContents(pad);r.collapse(false)}
+r.deleteContents();r.insertNode(a);if(!a.nextSibling||a.nextSibling.nodeName==='BR')a.after(document.createTextNode(' '));
+const r2=document.createRange();r2.setStartAfter(a.nextSibling);r2.collapse(true);LR=r2}
+const edited=!!LA;closeSheet();padChanged();toast(edited?'Link updated':'Link added')};
+q('#lkOpen').onclick=()=>{if(LA)openLink(LA.dataset.href)};
+q('#lkRm').onclick=()=>{if(LA&&pad.contains(LA)){LA.replaceWith(document.createTextNode(LA.textContent));closeSheet();padChanged();toast('Link removed')}};
+q('#lkU').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q('#lkGo').click()}});
+q('#kbLink').addEventListener('mousedown',e=>e.preventDefault());
+q('#kbLink').onclick=()=>openLinkSheet(null);
+pad.addEventListener('paste',e=>{if(e.defaultPrevented)return;const d=e.clipboardData;if(!d)return;const t=d.getData('text/plain');if(!t)return;const s=getSelection();
+if(/^\s*https?:\/\/\S+\s*$/.test(t)&&s.rangeCount&&!s.isCollapsed&&pad.contains(s.anchorNode)){e.preventDefault();const r=s.getRangeAt(0),label=r.toString().replace(/\s+/g,' ').trim();const a=mkLink(label||t.trim(),t.trim());r.deleteContents();r.insertNode(a);const r2=document.createRange();r2.setStartAfter(a);r2.collapse(true);s.removeAllRanges();s.addRange(r2);padChanged();toast('Link added');return}
+if(pad.contentEditable!=='plaintext-only'){e.preventDefault();document.execCommand('insertText',false,t)}});
+
+/* ---------- Server calls (the Cloudflare backend, reached through this site's /api) ---------- */
+async function api(path,body,method='POST',raw){const h={};if(body||raw)h['content-type']='application/json';if(ACC&&ACC.token)h.authorization='Bearer '+ACC.token;let r;
+try{r=await fetch(path,{method,headers:h,body:raw||(body?JSON.stringify(body):undefined),cache:'no-store'})}catch(e){throw Object.assign(new Error('Couldn\'t reach the server. Check your connection.'),{status:0})}
+let j=null;try{j=await r.json()}catch(e){}if(!r.ok)throw Object.assign(new Error((j&&j.error)||'Something went wrong. Try again.'),{status:r.status,data:j});return j}
+async function remotePhoto(id){if(S.photoRemote&&S.photoRemote[id])return S.photoRemote[id];const b=await photoBlob(id);if(!b)return null;
+let r;try{r=await fetch('/api/img',{method:'POST',headers:{'content-type':'image/jpeg'},body:b})}catch(e){throw new Error('Couldn\'t upload a photo. Check your connection.')}
+if(!r.ok)throw new Error('Couldn\'t upload a photo. Try again.');const j=await r.json();(S.photoRemote||(S.photoRemote={}))[id]=j.h;save();return j.h}
+
+/* ---------- Shared pages ---------- */
+const shareURL=sh=>`${location.origin}/s/${sh.id}`;
+let SHT='midnight',pubChain=Promise.resolve();
+function publish(cs){const run=async()=>{const sh=cs.share;if(!sh)return null;const th=APP[sh.theme]||APP.midnight,hs=[];
+if(sh.photos!==false)for(const id of cs.photos||[]){const h=await remotePhoto(id);if(h)hs.push(h)}
+const r=await api('/api/share',{action:'put',id:sh.id,key:sh.key,title:sh.title||'',theme:{bg:th.bg,card:th.card,tx:th.tx,tx2:th.tx2,ac:th.ac},links:sh.links!==false,text:cs.text||'',photos:hs});
+sh.id=r.id;sh.key=r.key;sh.at=N();delete sh.pending;save();return shareURL(sh)};
+const p=pubChain.then(run,run);pubChain=p.catch(()=>{});return p}
+let lsT=0;
+function liveSync(){const cs=curSaved();if(!cs||!cs.share||!cs.share.id)return;clearTimeout(lsT);lsT=setTimeout(()=>{if(curSaved()!==cs)return;
+cs.text=pad.value;cs.photos=[...S.padPhotos];cs.updated=N();save();padMeta();
+publish(cs).catch(e=>{if(e.status===404){delete cs.share;save();padMeta();toast('This note isn\'t shared anymore')}else{cs.share.pending=true;save()}})},1500)}
+const swOn=sel=>q(sel).getAttribute('aria-checked')==='true',setSw=(sel,v)=>q(sel).setAttribute('aria-checked',v?'true':'false');
+q('#shL').onclick=()=>setSw('#shL',!swOn('#shL'));q('#shP').onclick=()=>setSw('#shP',!swOn('#shP'));
+function renderShTh(){q('#shTh').innerHTML=Object.entries(APP).map(([k,x])=>`<button class="shth${k===SHT?' on':''}" data-k="${k}" style="background:${x.bg}" aria-label="${x.n}"><i style="background:${x.ac}"></i></button>`).join('');q('#shThN').textContent=(APP[SHT]||APP.midnight).n}
+q('#shTh').addEventListener('click',e=>{const b=e.target.closest('.shth');if(!b)return;SHT=b.dataset.k;renderShTh()});
+function openShareSheet(){const cs=curSaved(),sh=cs&&cs.share,live=!!(sh&&sh.id);
+q('#shT').textContent=live?'Shared page':'Share as a page';q('#shGo').textContent=live?'Save':'Create link';
+q('#shTitle').value=sh?sh.title||'':'';SHT=sh&&APP[sh.theme]?sh.theme:curApp();setSw('#shL',sh?sh.links!==false:true);setSw('#shP',sh?sh.photos!==false:true);
+q('#shLive').hidden=!live;if(live)q('#shUrl').textContent=shareURL(sh);renderShTh();openSheet('#shs')}
+function shareTap(){const cs=curSaved();if(cs&&cs.share&&cs.share.id&&!isDirty()){const u=shareURL(cs.share);try{navigator.clipboard.writeText(u).then(()=>toast('Link copied',openShareSheet,'Options'),openShareSheet)}catch(e){openShareSheet()}return}
+if(!pad.value.trim()&&!S.padPhotos.length)return toast('Write something first');openShareSheet()}
+q('#shX').onclick=closeSheet;
+q('#shGo').onclick=()=>{const btn=q('#shGo');if(btn.dataset.busy)return;let cs=curSaved();
+if(!cs||isDirty()){if(!savePadNote(false))return;cs=curSaved()}
+const was=!!(cs.share&&cs.share.id);cs.share=Object.assign(cs.share||{},{title:q('#shTitle').value.trim(),theme:SHT,links:swOn('#shL'),photos:swOn('#shP')});save();
+const p=publish(cs);
+let clip=Promise.reject();clip.catch(()=>{});
+if(!was&&window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){try{clip=navigator.clipboard.write([new ClipboardItem({'text/plain':p.then(u=>new Blob([u],{type:'text/plain'}))})])}catch(e){}}
+btn.dataset.busy=1;btn.textContent='Working…';
+p.then(async u=>{const copied=await clip.then(()=>true,()=>false);closeSheet();padMeta();
+if(was)toast('Shared page updated');else if(copied)toast('Link copied · anyone with it can view this note',openShareSheet,'Options');else{setTimeout(openShareSheet,350);toast('Link ready · tap Copy link')}})
+.catch(e=>toast(e.message||'Couldn\'t reach the server. Check your connection.'))
+.finally(()=>{delete btn.dataset.busy;btn.textContent=was?'Save':'Create link'})};
+q('#shCopy').onclick=()=>{const cs=curSaved();if(!cs||!cs.share||!cs.share.id)return;const u=shareURL(cs.share);
+try{navigator.clipboard.writeText(u).then(()=>toast('Link copied'),()=>{const r=document.createRange();r.selectNodeContents(q('#shUrl'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Link selected · use Copy from the menu')})}catch(e){}};
+q('#shStop').onclick=()=>{const cs=curSaved();if(!cs||!cs.share)return;
+dlg('Stop sharing this page?','The link will show a page that says it isn\'t shared anymore. Your note stays here.',[{label:'Cancel',role:'cancel'},{label:'Stop sharing',role:'danger',fn:async()=>{
+try{await api('/api/share',{action:'delete',id:cs.share.id,key:cs.share.key})}catch(e){if(e.status!==404)return toast(e.message)}delete cs.share;save();closeSheet();padMeta();toast('Stopped sharing')}}])};
+
+/* ---------- Accounts and sync ---------- */
+function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length}
+function schedPush(){if(!ACC||APPLYING)return;ACC.dirty=true;saveAcc();clearTimeout(pushT);pushT=setTimeout(push,1500)}
+async function push(){if(!ACC)return;if(pushing){pushAgain=true;return}pushing=true;renderAccSt();let again=false;
+try{for(const id of allPhotoIds()){if(!(S.photoRemote&&S.photoRemote[id]))await remotePhoto(id).catch(()=>{})}
+const snap=JSON.stringify(S),h=fnv(snap),sentRev=REV;
+if(h===ACC.sent&&ACC.rev){ACC.dirty=false;saveAcc()}
+else{const r=await api('/api/sync',null,'PUT',`{"baseRev":${ACC.rev||0},"data":${snap}}`);ACC.rev=r.rev;ACC.at=r.at;ACC.sent=h;ACC.dirty=REV!==sentRev;ACC.err='';saveAcc()}}
+catch(e){if(e.status===409){await applyRemote(e.data,true);again=true}else if(e.status===401)endSession('Your login expired. Log in again to keep syncing.');else if(ACC){ACC.err=e.message;saveAcc()}}
+finally{pushing=false;renderAccSt();if((again||pushAgain)&&ACC&&ACC.dirty){pushAgain=false;setTimeout(push,400)}pushAgain=false}}
+async function pull(){if(!ACC||pushing)return;if(ACC.dirty)return push();
+try{const r=await api('/api/sync',null,'GET');if(!ACC)return;
+if(!r.data){ACC.rev=r.rev||0;saveAcc();schedPush();return}
+if(r.rev===ACC.rev){ACC.err='';ACC.at=r.at||ACC.at;saveAcc();renderAccSt();return}
+await applyRemote(r,false)}catch(e){if(e.status===401)endSession('Your login expired. Log in again to keep syncing.');else if(ACC){ACC.err=e.message;saveAcc();renderAccSt()}}}
+function mergeData(L,Rm){const by=(a,b,pick)=>{const m=new Map();(b||[]).forEach(x=>m.set(x.id,x));(a||[]).forEach(x=>{const o=m.get(x.id);m.set(x.id,o?pick(x,o):x)});return[...m.values()]};
+const out=Object.assign({},Rm,L);out.items=by(L.items,Rm.items,l=>l);out.saved=by(L.saved,Rm.saved,(l,r)=>(r.updated||0)>(l.updated||0)?r:l);
+out.photoRemote=Object.assign({},Rm.photoRemote,L.photoRemote);out.nid=Math.max(L.nid||0,Rm.nid||0);return out}
+async function applyRemote(r,merge){if(!r||!r.data||!ACC)return;const next=merge||ACC.dirty?mergeData(S,r.data):r.data,needPush=merge||ACC.dirty;
+APPLYING=true;try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){}S=load();ACC.rev=r.rev;ACC.at=r.at||N();ACC.err='';
+if(!needPush){ACC.sent=fnv(JSON.stringify(S));ACC.dirty=false}saveAcc();refreshAll();APPLYING=false;if(needPush)schedPush()}
+function refreshAll(){FL=S.set.len;if(document.activeElement!==pad)pad.value=S.pad||'';stripKey='';padMeta();applyLook();retKey();render();renderCopyBtn();if(tab===1)renderFocus();if(tab===3)renderSet()}
+function endSession(msg){ACC=null;saveAcc();renderAcc();if(msg)toast(msg)}
+const agoT=t=>{const d=(N()-t)/M;return d<1?'just now':d<60?Math.round(d)+' min ago':when(t)};
+function accStatus(){return !ACC?'':ACC.err?ACC.err:pushing?'Syncing…':ACC.dirty?'Waiting to sync':ACC.at?'Synced '+agoT(ACC.at):'Synced'}
+function renderAccSt(){const e=q('#acSt');if(e)e.textContent=accStatus()}
+function renderAcc(){const g=q('#acG');
+g.innerHTML=!ACC?`<button class="row" data-ac="new"><i class="ti ti-user-plus"></i><span class="rt"><span>Create account</span><small>Sync your list, notes, photos and settings on every device</small></span></button><button class="row" data-ac="in"><i class="ti ti-login"></i><span class="rt"><span>Log in</span></span></button>`
+:`<div class="row"><i class="ti ti-user-circle"></i><span class="rt"><span>${esc(ACC.u)}</span><small id="acSt">${esc(accStatus())}</small></span></div><button class="row" data-ac="sync"><i class="ti ti-refresh"></i><span class="rt"><span>Sync now</span></span></button><button class="row" data-ac="out"><i class="ti ti-logout red"></i><span class="rt"><span class="red">Log out</span></span></button>`}
+q('#acG').addEventListener('click',e=>{const b=e.target.closest('[data-ac]');if(!b)return;const a=b.dataset.ac;
+if(a==='new'||a==='in')openAcc(a);
+if(a==='sync'){ACC.err='';renderAccSt();(ACC.dirty?push():pull()).then(()=>toast(ACC&&!ACC.err?'Synced':ACC?ACC.err:'Logged out'))}
+if(a==='out')dlg('Log out?','Your notes stay on this device. They stop syncing until you log in again.',[{label:'Cancel',role:'cancel'},{label:'Log out',role:'danger',fn:async()=>{try{if(ACC.dirty)await push()}catch(e){}try{await api('/api/account',{action:'logout'})}catch(e){}endSession();toast('Logged out')}}])});
+let ACM='new';
+function openAcc(mode){ACM=mode;const nw=mode==='new';q('#acT').textContent=nw?'Create account':'Log in';q('#acGo').textContent=nw?'Create':'Log in';q('#acU').value='';q('#acP').value='';
+q('#acP').setAttribute('autocomplete',nw?'new-password':'current-password');q('#acE').hidden=true;
+q('#acNote').textContent=nw?'Pick a username and a password with at least 6 characters. Everything on this device goes into the new account.':'Your list, notes, photos and settings will sync with this device.';
+openSheet('#acs');setTimeout(()=>q('#acU').focus(),350)}
+q('#acX').onclick=closeSheet;
+q('#acF').addEventListener('submit',e=>{e.preventDefault();accGo()});q('#acGo').onclick=()=>accGo();
+q('#acU').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q('#acP').focus()}});
+async function accGo(){const u=q('#acU').value.trim(),p=q('#acP').value,E=q('#acE'),b=q('#acGo'),nw=ACM==='new';E.hidden=true;
+if(u.length<3){E.textContent='Enter a username with at least 3 characters.';E.hidden=false;return}
+if(p.length<6){E.textContent='Passwords need at least 6 characters.';E.hidden=false;return}
+if(b.dataset.busy)return;b.dataset.busy=1;b.textContent=nw?'Creating…':'Logging in…';
+try{const r=await api('/api/account',{action:nw?'register':'login',username:u,password:p});
+ACC={u:r.username,token:r.token,rev:r.rev||0,dirty:true,at:0,sent:'',err:''};saveAcc();q('#acP').value='';document.activeElement&&document.activeElement.blur();closeSheet();renderAcc();
+if(nw){await push();toast('Account created · this device is synced')}else await afterLogin()}
+catch(e){E.textContent=e.message;E.hidden=false}
+finally{delete b.dataset.busy;b.textContent=nw?'Create':'Log in';renderAcc()}}
+async function afterLogin(){let r;try{r=await api('/api/sync',null,'GET')}catch(e){toast(e.message);return}
+if(!r.data){ACC.rev=r.rev||0;saveAcc();await push();toast('Logged in · this device\'s notes are now in your account');return}
+const n=r.data.items.length,ns=(r.data.saved||[]).length;
+dlg('Combine with this device?',`Your account has ${n} list item${n===1?'':'s'} and ${ns} saved note${ns===1?'':'s'}. Add what's on this device to it, or show only your account's notes here.`,[
+{label:'Use account',role:'cancel',fn:async()=>{ACC.dirty=false;await applyRemote(r,false);renderAcc();toast('Logged in · showing your account')}},
+{label:'Combine',role:'primary',fn:async()=>{await applyRemote(r,true);renderAcc();toast('Logged in · combined and syncing')}}])}
+
 /* ---------- Photos in notes ---------- */
-function photosChanged(){const cs=curSaved();if(cs&&cs.text===pad.value){cs.photos=[...S.padPhotos];cs.updated=N()}save();padMeta()}
+function photosChanged(){const cs=curSaved();if(cs&&cs.text===pad.value){cs.photos=[...S.padPhotos];cs.updated=N()}save();padMeta();liveSync()}
 async function addFiles(fs){fs=fs.filter(f=>!f.type||f.type.startsWith('image/'));if(!fs.length)return;toast(fs.length>1?`Adding ${fs.length} photos…`:'Adding photo…');let n=0,err='';
 for(const f of fs){try{S.padPhotos.push(await importFile(f));n++}catch(e){err=e.message||'Couldn\'t add that photo.'}}
 if(n){photosChanged();toast(n>1?`${n} photos added`:'Photo added');requestAnimationFrame(()=>{const st=q('#pStrip');st.scrollLeft=st.scrollWidth})}else if(err)toast(err)}
@@ -971,10 +1185,10 @@ let v;if(t.st==='ring')v=`<div style="position:relative;width:92px;height:92px">
 else v=`${dg(t.st==='bar'?36:44)}<div style="width:140px;height:${t.st==='bar'?5:1}px;border-radius:3px;background:rgba(255,255,255,.1)"><div style="width:65%;height:100%;border-radius:3px;background:${t.ac}"></div></div>`;
 return t.tk==='label'?task+v:v+task}
 const sw=(bg,ac)=>`<span class="sw8" style="background:${bg}"><i style="border-color:${ac}"></i></span>`;
-function renderSet(){const t=TH[S.set.theme],pv=q('#pv');pv.style.background=t.bg;pv.innerHTML=pvHTML(t);
+function renderSet(){renderAcc();const t=TH[S.set.theme],pv=q('#pv');pv.style.background=t.bg;pv.innerHTML=pvHTML(t);
 const shown=curApp();q('#rotNote').textContent=S.set.rotate==='off'?'Cycles through every theme':'Now showing '+APP[shown].n+' · picking a theme turns this off';
 q('#apList').innerHTML=Object.entries(APP).map(([k,x])=>`<button class="row ap${shown===k?' on':''}" data-k="${k}">${sw(x.bg,x.ac)}<span class="rt"><span>${x.n}</span><small>${x.d}</small></span><i class="ti ti-check ck"></i></button>`).join('');
-const curA=S.set.accent||APP[S.set.app].ac;q('#acr').innerHTML=ACC.map(c=>`<button data-c="${c}" class="${c===curA?'on':''}" style="background:${c}" aria-label="Accent ${c}"></button>`).join('');
+const curA=S.set.accent||APP[S.set.app].ac;q('#acr').innerHTML=ACCENTS.map(c=>`<button data-c="${c}" class="${c===curA?'on':''}" style="background:${c}" aria-label="Accent ${c}"></button>`).join('');
 const a0=APP[S.set.app];q('#tcr').innerHTML=TCOL.map(c=>{const col=c===null?a0.tx2:c==='accent'?(S.set.accent||a0.ac):c;const lbl=c===null?'Default gray':c==='accent'?'Match accent':'Time color '+c;return`<button data-t="${c===null?'':c}" class="${(S.set.timeColor||'')===(c||'')?'on ':''}${c==='accent'?'tcd':''}" style="background:${col}" aria-label="${lbl}">${c==='accent'?'<i class="ti ti-palette"></i>':''}</button>`}).join('');
 q('#ocr').innerHTML=OCOL.map(c=>{const col=c===null?'#f0b25a':c==='accent'?(S.set.accent||a0.ac):c;const lbl=c===null?'Default amber':c==='accent'?'Match accent':'Overdue color '+c;return`<button data-t="${c===null?'':c}" class="${(S.set.ovColor||'')===(c||'')?'on ':''}${c==='accent'?'tcd':''}" style="background:${col}" aria-label="${lbl}">${c==='accent'?'<i class="ti ti-palette"></i>':''}</button>`}).join('');
 q('#thList').innerHTML=Object.entries(TH).map(([k,x])=>`<button class="row th${S.set.theme===k?' on':''}" data-k="${k}">${sw(x.bg,x.ac)}<span class="rt"><span>${x.n}</span><small>${x.d}</small></span><i class="ti ti-check ck"></i></button>`).join('');
@@ -994,14 +1208,14 @@ posS('tmY',q('#tmYr'));posS('tmBy',q('#tmBr'));
 q('#pvGo').onclick=()=>startFocus(1,(S.items.find(i=>!i.done)||{}).id||null);
 q('#clrD').onclick=()=>{const n=S.items.filter(i=>i.done).length;if(!n)return toast('Nothing to clear');
 ask(`Clear ${n} completed note${n>1?'s':''}?`,'They\'ll be removed for good.','Clear',()=>{S.items=S.items.filter(i=>!i.done);render();toast(`Cleared ${n} completed`)})};
-q('#rst').onclick=()=>ask('Reset all data?','Your list, saved notes, photos and settings go back to the starting examples. Download a backup first if you want to keep them.','Reset',()=>{try{localStorage.removeItem(KEY)}catch(e){}PDB.clear().catch(()=>{});PURL.forEach(u=>URL.revokeObjectURL(u));PURL.clear();stripKey='';S=load();FL=S.set.len;pad.value=S.pad;padMeta();upd();toast('Data reset')});
+q('#rst').onclick=()=>ask('Reset all data?','Your list, saved notes, photos and settings on this device go back to the starting examples.'+(ACC?' You\'ll be logged out here first, so your account keeps its copy.':' Download a backup first if you want to keep them.'),'Reset',()=>{if(ACC)endSession();try{localStorage.removeItem(KEY)}catch(e){}PDB.clear().catch(()=>{});PURL.forEach(u=>URL.revokeObjectURL(u));PURL.clear();stripKey='';S=load();FL=S.set.len;pad.value=S.pad;padMeta();upd();toast('Data reset')});
 
 /* ---------- Keyboard ---------- */
 function retKey(){const t=S.set.ret==='done'?'done':'enter';q('#pad').setAttribute('enterkeyhint',t);q('#eB').setAttribute('enterkeyhint',t)}
 ['#pad','#eB'].forEach(s=>q(s).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&S.set.ret==='done'){e.preventDefault();e.target.blur()}}));
 /* Keep the app sized to the space above the keyboard so the cursor stays in view */
 const VV=window.visualViewport;
-function updKb(){q('#kbAdd').hidden=!(R.classList.contains('kb')&&document.activeElement===pad)}
+function updKb(){const on=R.classList.contains('kb')&&document.activeElement===pad;q('#kbAdd').hidden=!on;q('#kbLink').hidden=!on}
 function fitVV(){if(!VV)return;const kb=window.innerHeight-VV.height>120;R.classList.toggle('kb',kb);
 if(FULL){R.style.height=kb?Math.round(VV.height)+'px':'';R.style.transform=(kb&&VV.offsetTop>0)?`translateY(${Math.round(VV.offsetTop)}px)`:''}else{R.style.height=kb?Math.round(VV.height)+'px':''}updKb()}
 q('#kbDone').onclick=()=>{const a=document.activeElement;if(a&&a.blur)a.blur()};
@@ -1015,11 +1229,15 @@ if(TOP&&location.protocol==='https:'&&'serviceWorker'in navigator)navigator.serv
 
 /* ---------- Start ---------- */
 if(S.set.rotate==='open'){S.rot=(S.rot||0)+1;save()}
-applyLook();retKey();render();setTab(0);renderSet();
+applyLook();retKey();render();setTab(0);renderSet();renderCopyBtn();
+if(ACC)setTimeout(()=>{if(ACC.dirty)push();else pull()},800);
+setTimeout(()=>S.saved.forEach(cs=>{if(cs.share&&cs.share.pending)publish(cs).catch(()=>{})}),2500);
+window.addEventListener('online',()=>{if(ACC)(ACC.dirty?push():pull())});
+setInterval(()=>{if(ACC&&!document.hidden)pull()},9e4);
 /* Remove photos no note uses any more (left over from deleted or edited photos) */
 setTimeout(()=>PDB.keys().then(ks=>{const keep=allPhotoIds();ks.filter(k=>!keep.has(k)).forEach(k=>PDB.del(k).catch(()=>{}))}).catch(()=>{}),3000);
 setInterval(()=>{if(S.set.rotate!=='off'&&curApp()!==R.dataset.app){applyLook();if(tab===3)renderSet()}if(!g&&!cur)render()},6e4);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){flushPad()}else{render();if(T)tick()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flushPad();if(ACC&&ACC.dirty){clearTimeout(pushT);push()}}else{render();if(T)tick();if(ACC)pull()}});
 window.addEventListener('pagehide',flushPad);
 })();
 </script>

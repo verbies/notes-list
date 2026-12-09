@@ -1,0 +1,14 @@
+# Deploy config for the Notes backend (also deployable through the Cloudflare API).
+name = "notes-app-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "notes-app"
+database_id = "c4810fe5-13d0-4a46-b71d-3a4d373758db"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "notes-app-media"
