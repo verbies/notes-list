@@ -20,6 +20,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         config.websiteDataStore = .default()          // keeps your notes between launches
         config.limitsNavigationsToAppBoundDomains = true
         config.allowsInlineMediaPlayback = true
+        config.applicationNameForUserAgent = "Mobile/15E148 NotesApp/1.2"   // tells the page it's inside the app
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
@@ -43,6 +44,44 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         load(policy: .useProtocolCachePolicy)
     }
 
+    // MARK: Screen size, rotation and the side strip (iPhone Duo)
+
+    /// Phones stay upright. Big screens, like the iPhone Duo opened up, turn with the device.
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        let b = view.window?.bounds ?? view.bounds
+        return min(b.width, b.height) >= 600 ? .allButUpsideDown : .portrait
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: nil) { _ in
+            if #available(iOS 16.0, *) { self.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            self.sendInsets()
+        }
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        sendInsets()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        sendInsets()
+    }
+
+    private var lastInsets: UIEdgeInsets?
+
+    /// Hands the screen's safe area to the page, so it can keep buttons clear of the camera strip
+    /// even if the web view reports it as zero.
+    private func sendInsets(force: Bool = false) {
+        let i = view.safeAreaInsets
+        if !force, i == lastInsets { return }
+        lastInsets = i
+        let js = "(function(s){s.setProperty('--nst','\(i.top)px');s.setProperty('--nsb','\(i.bottom)px');s.setProperty('--nsl','\(i.left)px');s.setProperty('--nsr','\(i.right)px');window.dispatchEvent(new Event('nativeinsets'))})(document.documentElement.style)"
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
+
     private func load(policy: URLRequest.CachePolicy) {
         webView.load(URLRequest(url: Self.appURL, cachePolicy: policy, timeoutInterval: 12))
     }
@@ -52,6 +91,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         offlineView.removeFromSuperview()
         triedCache = false
+        sendInsets(force: true)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

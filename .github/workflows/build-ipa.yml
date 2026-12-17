@@ -19,10 +19,20 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Xcode 27 image: an app built with the iOS 27.1 SDK or later fills the iPhone Duo's inner screen
+    # (older builds run letterboxed with black bars)
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode 27
+        run: |
+          ls -d /Applications/Xcode*.app
+          best=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$best" ]; then sudo xcode-select -s "$best/Contents/Developer"; fi
+          xcodebuild -version
+          echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -45,6 +55,17 @@ jobs:
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build | tail -n 40
+
+      - name: Check the iOS SDK (27.1 or later fills the iPhone Duo screen)
+        working-directory: ios
+        run: |
+          sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' build/Build/Products/Release-iphoneos/Notes.app/Info.plist)
+          echo "Built with $sdk"
+          v=${sdk#iphoneos}
+          if [ "$(printf '%s\n27.1\n' "$v" | sort -V | head -n 1)" != "27.1" ]; then
+            echo "::error::Built with $sdk. The iPhone Duo needs iphoneos27.1 or later, or the app shows black bars."
+            exit 1
+          fi
 
       - name: Package IPA
         working-directory: ios

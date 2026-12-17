@@ -1,5 +1,5 @@
 /* Keeps the app working offline. Pages load fresh when online and fall back to the saved copy when not. */
-const CACHE = 'notes-v9';
+const CACHE = 'notes-v10';
 const CORE = ['/', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/vendor/icons.css'];
 
 self.addEventListener('install', e => {

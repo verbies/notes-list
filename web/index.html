@@ -18,7 +18,7 @@
 html,body{margin:0;min-height:100%;background:#101113;overscroll-behavior:none}
 body{display:flex;justify-content:center;align-items:flex-start;padding:20px 0}
 body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
-.ln{--bg:#101113;--card:#1a1b1e;--card2:#25262b;--pop:#2e2f35;--tx:#eeeef0;--tx2:#9b9da6;--tx3:#5f6169;--ac:#94a6ff;--ok:#3fae72;--bad:#e5484d;--warn:#f0b25a;--fz:1;--cp:13px;--r:14px;--pf:-apple-system,sans-serif;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);position:relative;width:100%;height:760px;max-width:430px;margin:0 auto;background:var(--bg);color:var(--tx);border-radius:28px;overflow:hidden;overflow:clip;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.35;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;color-scheme:dark;caret-color:#fff;accent-color:#fff;transition:background .3s}
+.ln{--bg:#101113;--card:#1a1b1e;--card2:#25262b;--pop:#2e2f35;--tx:#eeeef0;--tx2:#9b9da6;--tx3:#5f6169;--ac:#94a6ff;--ok:#3fae72;--bad:#e5484d;--warn:#f0b25a;--fz:1;--cp:13px;--r:14px;--pf:-apple-system,sans-serif;--sat:max(env(safe-area-inset-top,0px),var(--nst,0px));--sab:max(env(safe-area-inset-bottom,0px),var(--nsb,0px));--sal:max(env(safe-area-inset-left,0px),var(--nsl,0px));--sar:max(env(safe-area-inset-right,0px),var(--nsr,0px));--sp:14px;--ox:0px;--ol:var(--sal);--or:var(--sar);position:relative;width:100%;height:760px;max-width:430px;margin:0 auto;background:var(--bg);color:var(--tx);border-radius:28px;overflow:hidden;overflow:clip;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.35;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:manipulation;color-scheme:dark;caret-color:#fff;accent-color:#fff;transition:background .3s}
 .ln.sim{--sat:50px;--sab:28px}
 .ln.full{height:100vh;height:100dvh;max-width:none;border-radius:0}
 .ln *{box-sizing:border-box}
@@ -341,6 +341,43 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .ln .trm{width:36px;flex:none;text-align:center;font-variant-numeric:tabular-nums;color:var(--tx);font-size:15px;font-weight:500}
 .tr .rt{flex:1;min-width:0}
 .ln .posr{width:100%;height:30px;accent-color:var(--ac);margin-top:2px}
+/* ---------- Side insets, side tab rail and two-page spread (iPhone Duo, landscape) ---------- */
+.ln.full .trk{margin-left:var(--sal);width:calc((100% - var(--sal) - var(--sar))*4)}
+.ln.full .scr{padding-left:var(--sp);padding-right:var(--sp)}
+.ln.full::before,.ln.full::after{content:"";position:absolute;top:0;bottom:0;z-index:4;background:var(--bg);pointer-events:none;transition:background .3s}
+.ln.full::before{left:0;width:var(--sal)}
+.ln.full::after{right:0;width:var(--sar)}
+.ln.full .tabs{padding-left:var(--sal);padding-right:var(--sar)}
+.ln.full .fab{right:calc(18px + var(--sar))}
+.ln.full .toast{left:calc(12px + var(--sal));right:calc(12px + var(--sar))}
+.ln.full .kbbar{right:calc(12px + var(--sar))}
+.ln.full .mini{left:calc(var(--ox) + var(--sal) + (100% - var(--ox) - var(--sal) - var(--sar))/2)}
+.ln.full .sheet{left:calc(var(--ox) + var(--ol));right:var(--or)}
+.ln.full .tm,.ln.full .phv,.ln.full .ped,.ln.full .al{left:var(--ox);padding-left:var(--ol);padding-right:var(--or)}
+/* Tab bar moves into the side strip beside the camera, like the system apps */
+.ln.rail .tabs{left:auto;right:0;top:0;bottom:0;width:var(--sar);padding:0;border-top:0;border-left:.5px solid rgba(255,255,255,.07);grid-template-columns:1fr;grid-auto-rows:min-content;align-content:center;gap:8px}
+.ln.rail-l .tabs{right:auto;left:0;width:var(--sal);border-left:0;border-right:.5px solid rgba(255,255,255,.07)}
+.ln.rail .tab{height:60px;padding:0 4px}
+.ln.rail.kb .tabs{display:grid!important}
+.ln.rail .scr{padding-bottom:calc(96px + var(--sab))}
+.ln.rail #sP,.ln.rail #sS{padding-bottom:calc(22px + var(--sab))}
+.ln.rail .fab{bottom:calc(20px + var(--sab))}
+.ln.rail .toast{bottom:calc(18px + var(--sab))}
+/* Two pages: List on the left of the fold, the chosen tab on the right */
+.ln.wide{--ox:50%;--ol:0px}
+.ln.wide .trk{position:absolute;inset:0;width:auto;margin:0;transform:none!important;transition:none}
+.ln.wide .trk::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:.5px;background:rgba(255,255,255,.07);pointer-events:none}
+.ln.wide .scr{position:absolute;top:0;bottom:0;left:50%;right:var(--sar);width:auto;padding-bottom:calc(28px + var(--sab))}
+.ln.wide .scr:not(.cur):not(#sN){display:none}
+.ln.wide #sN{left:var(--sal);right:50%;padding-bottom:calc(96px + var(--sab))}
+.ln.wide .tab[data-t="0"]{display:none}
+.ln.wide .fab{right:calc(50% + 18px)}
+.ln.wide .sheet{left:calc(50% + 12px);right:calc(var(--sar) + 12px);bottom:calc(10px + var(--sab));border-radius:22px;max-height:calc(100% - var(--sat) - var(--sab) - 20px);padding-bottom:18px}
+.ln.wide .sheet:not(.on){transform:translateY(calc(100% + 80px))}
+.ln.wide .acts{padding-bottom:10px}
+.ln.wide .toast{left:calc(50% + 12px)}
+.ln.rail.kb .scr,.ln.wide.kb #sN{padding-bottom:14px}
+.ln.full .tmq{left:var(--ol);right:var(--or)}
 @media (prefers-reduced-motion:reduce){.ln *{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -454,7 +491,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <button class="row" id="rst"><span class="rt"><span class="red">Reset all data</span></span></button>
 </div>
 <input type="file" id="bFile" class="vh" accept=".json,application/json,text/plain">
-<div class="foot">Version 0.8</div>
+<div class="foot">Version 0.9</div>
 </section>
 
 </div>
@@ -569,7 +606,8 @@ const H=36e5,M=6e4,N=()=>Date.now();
 
 /* Full screen when opened directly on a phone (or as a home-screen app); framed preview otherwise */
 let TOP=false;try{TOP=window.self===window.top}catch(e){}
-const FULL=TOP&&(window.innerWidth<700||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
+const INAPP=/NotesApp\//.test(navigator.userAgent);
+const FULL=TOP&&(window.innerWidth<700||INAPP||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(hover:none) and (pointer:coarse)').matches);
 if(FULL){R.classList.add('full');document.body.classList.add('fullbody')}
 
 const day=(o,h=0,m=0)=>{const d=new Date();d.setDate(d.getDate()+o);d.setHours(h,m,0,0);return +d};
@@ -1104,16 +1142,27 @@ PURL.forEach(u=>URL.revokeObjectURL(u));PURL.clear();stripKey='';BK=null;
 S=load();FL=S.set.len;pad.value=S.pad||'';padMeta();closeSheet();upd();toast(photoErr?'Restored, but some photos couldn\'t be saved.':'Backup restored')})}
 
 /* ---------- Tabs, with swipe between screens ---------- */
-const trk=q('#trk');
-function setTab(t){tab=t;trk.style.transform=`translateX(${-t*25}%)`;qa('.tab').forEach((b,k)=>b.classList.toggle('on',k===t));q('#fab').classList.toggle('off',t!==0);if(t!==2)pad.blur();if(t===1)renderFocus();if(t===3){renderSet();prepBackup().catch(()=>{})}}
+const trk=q('#trk');let WIDE=false,rtab=2;
+function setTab(t){if(WIDE&&t===0)t=rtab;tab=t;if(t)rtab=t;trk.style.transform=WIDE?'':`translateX(${-t*25}%)`;qa('.scr').forEach((s,k)=>s.classList.toggle('cur',k===t));qa('.tab').forEach((b,k)=>b.classList.toggle('on',k===t));q('#fab').classList.toggle('off',!WIDE&&t!==0);if(t!==2)pad.blur();if(t===1)renderFocus();if(t===3){renderSet();prepBackup().catch(()=>{})}}
 qa('.tab').forEach(b=>b.onclick=()=>setTab(+b.dataset.t));
 let ts=null;
-trk.addEventListener('pointerdown',e=>{if(e.target.closest('.cw,.chips,.dial,input,textarea,.seg,.stp,.acr'))return;ts={x:e.clientX,y:e.clientY,m:null,w:R.offsetWidth,id:e.pointerId,dx:0}});
+trk.addEventListener('pointerdown',e=>{if(WIDE)return;if(e.target.closest('.cw,.chips,.dial,input,textarea,.seg,.stp,.acr'))return;ts={x:e.clientX,y:e.clientY,m:null,w:R.offsetWidth,id:e.pointerId,dx:0}});
 trk.addEventListener('pointermove',e=>{if(!ts||e.pointerId!==ts.id)return;const dx=e.clientX-ts.x,dy=e.clientY-ts.y;
 if(!ts.m){if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.3){ts.m='h';trk.style.transition='none';try{trk.setPointerCapture(e.pointerId)}catch(_){}}else if(Math.abs(dy)>10){ts=null;return}}
 if(ts.m){let d=dx;if((tab===0&&d>0)||(tab===3&&d<0))d*=.25;ts.dx=d;trk.style.transform=`translateX(calc(${-tab*25}% + ${d}px))`}});
 const te=()=>{if(!ts)return;trk.style.transition='';if(ts.m){const d=ts.dx;if(d<-ts.w*.18&&tab<3)setTab(tab+1);else if(d>ts.w*.18&&tab>0)setTab(tab-1);else setTab(tab)}ts=null};
 trk.addEventListener('pointerup',te);trk.addEventListener('pointercancel',te);
+/* ---------- Layout: side strip and two-page spread on wide screens (iPhone Duo) ---------- */
+const probe=document.createElement('div');probe.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-left:max(env(safe-area-inset-left,0px),var(--nsl,0px));padding-right:max(env(safe-area-inset-right,0px),var(--nsr,0px))';document.body.appendChild(probe);
+function layout(){if(!FULL)return;const cs=getComputedStyle(probe),l=parseFloat(cs.paddingLeft)||0,r=parseFloat(cs.paddingRight)||0,w=R.clientWidth;
+/* A side strip this wide holds the camera and clock (iPhone Duo); a notch in landscape is narrower and stays empty */
+const rail=Math.max(l,r)>=70;R.classList.toggle('rail',rail);R.classList.toggle('rail-l',rail&&l>r);
+const wide=w-l-r>=720&&window.innerHeight>=440;
+if(wide!==WIDE){WIDE=wide;R.classList.toggle('wide',wide);setTab(tab)}
+R.style.setProperty('--sp',(wide?14:Math.max(14,Math.round((w-l-r-640)/2)))+'px')}
+window.addEventListener('resize',()=>{if(!R.classList.contains('kb'))layout()});
+window.addEventListener('orientationchange',()=>setTimeout(layout,250));
+window.addEventListener('nativeinsets',layout);
 
 /* ---------- Focus ---------- */
 function stats(){return S.stats.d===new Date().toDateString()?S.stats:{n:0,m:0}}
@@ -1229,7 +1278,7 @@ if(TOP&&location.protocol==='https:'&&'serviceWorker'in navigator)navigator.serv
 
 /* ---------- Start ---------- */
 if(S.set.rotate==='open'){S.rot=(S.rot||0)+1;save()}
-applyLook();retKey();render();setTab(0);renderSet();renderCopyBtn();
+applyLook();retKey();render();layout();setTab(0);renderSet();renderCopyBtn();
 if(ACC)setTimeout(()=>{if(ACC.dirty)push();else pull()},800);
 setTimeout(()=>S.saved.forEach(cs=>{if(cs.share&&cs.share.pending)publish(cs).catch(()=>{})}),2500);
 window.addEventListener('online',()=>{if(ACC)(ACC.dirty?push():pull())});
