@@ -378,6 +378,30 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .ln.wide .toast{left:calc(50% + 12px)}
 .ln.rail.kb .scr,.ln.wide.kb #sN{padding-bottom:14px}
 .ln.full .tmq{left:var(--ol);right:var(--or)}
+/* Side strip: tabs start below the clock and Wi-Fi icons (iPhone Duo), and step aside for the keyboard */
+.ln.rail .tabs{align-content:start;padding-top:var(--rtop,0px)}
+.ln.rail.kb .tabs{display:none!important}
+/* Wide screens without a side strip (iPad): the tab bar sits under the right page */
+.ln.wide:not(.rail) .tabs{left:50%;padding-left:0}
+.ln.wide:not(.rail) .fab{bottom:calc(22px + var(--sab))}
+.ln.wide:not(.rail) .scr:not(#sN){padding-bottom:calc(78px + var(--sab))}
+/* Paste items and the keyboard grid preview */
+.ln .clta{background:var(--card2);border-radius:12px;padding:12px 14px;min-height:160px;font:inherit;font-size:15px;line-height:1.4;color:var(--tx);resize:none;white-space:pre-wrap}
+.ln .sh .lnk{font-size:13px;padding:0;height:auto}
+.cll .rt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cll .row>i.ti-chevron-right,#kbSetup>i.ti-chevron-right,#nOpen>i.ti-chevron-right{color:var(--tx3);font-size:18px}
+.kbpv{background:#212121;border-radius:var(--r);padding:10px 10px 12px;margin-bottom:10px}
+.kbpv .kbh{display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:15px;font-weight:600;padding:2px 4px 10px}
+.kbpv .kbh span{color:#0a84ff;font-weight:400;font-size:14px}
+.kbpv .kbg{display:grid;gap:8px}
+.kbb{min-width:0;background:#454545;color:#fff;border-radius:12px;padding:0 12px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;overflow:hidden}
+.kbb b{font-weight:600;font-size:14px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbb small{font-size:12px;color:rgba(255,255,255,.55);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbpv.pill .kbb{border-radius:999px;align-items:center;text-align:center}
+.kbpv.outline .kbb{background:transparent;border:1px solid rgba(255,255,255,.28)}
+.kbpv.accent .kbb{background:color-mix(in srgb,var(--ac) 24%,transparent);color:var(--ac)}
+.kbpv.accent .kbb small{color:color-mix(in srgb,var(--ac) 70%,transparent)}
+.kbpv .kbb.add{background:transparent;border:1px dashed rgba(255,255,255,.25);color:rgba(255,255,255,.6);align-items:center}
 @media (prefers-reduced-motion:reduce){.ln *{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -470,6 +494,31 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <div class="rowc"><span class="rt"><span>Button position</span><small>Move the controls up or down</small></span><input type="range" class="posr" id="tmBr" min="-120" max="120" step="2"></div>
 <button class="row" id="pvGo"><span class="rt"><span style="color:var(--ac)">Preview a 1-minute session</span></span></button>
 </div>
+<div id="natS" hidden>
+<div class="sh"><span>Keyboard</span></div>
+<div class="grp"><button class="row" id="kbSetup"><i class="ti ti-keyboard"></i><span class="rt"><span>Set up the Notes keyboard</span><small>Keyboards › turn on Notes and Allow Full Access</small></span><i class="ti ti-chevron-right"></i></button></div>
+<div class="sh"><span>Paste items</span><button class="lnk b" id="clAdd">Add</button></div>
+<div class="grp cll" id="clList"></div>
+<div class="sh"><span>Paste grid</span></div>
+<div class="kbpv" id="kbpv"></div>
+<div class="grp">
+<div class="row"><span class="rt"><span>Bubble style</span></span><div class="seg" data-set="kbStyle"><button data-v="pill">Pill</button><button data-v="card">Card</button><button data-v="outline">Outline</button><button data-v="accent">Accent</button></div></div>
+<div class="row"><span class="rt"><span>Bubbles per row</span></span><div class="seg" data-set="kbCols"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+<div class="row"><span class="rt"><span>Bubble size</span></span><div class="seg" data-set="kbSize"><button data-v="s">S</button><button data-v="m">M</button><button data-v="l">L</button></div></div>
+<button class="row" role="switch" data-k="kbPrev"><span class="rt"><span>Show text preview</span><small>A line of the paste under its title</small></span><span class="sw"></span></button>
+<div class="row"><span class="rt"><span>Tapping a bubble</span></span><div class="seg" data-set="kbTap"><button data-v="type">Types it</button><button data-v="copy">Copies it</button></div></div>
+<button class="row" role="switch" data-k="kbSugg"><span class="rt"><span>Suggestions bar</span><small>Word suggestions above the keys</small></span><span class="sw"></span></button>
+<button class="row" role="switch" data-k="kbHap"><span class="rt"><span>Key haptics</span></span><span class="sw"></span></button>
+</div>
+<div class="sh"><span>Notifications</span></div>
+<div class="grp">
+<button class="row" role="switch" data-k="nItems"><span class="rt"><span>Reminders</span><small>Alert when a timed item is due</small></span><span class="sw"></span></button>
+<div class="row"><span class="rt"><span>Alert</span></span><div class="seg" data-set="nLead"><button data-v="0">At time</button><button data-v="5">5 min</button><button data-v="15">15 min</button><button data-v="60">1 hr</button></div></div>
+<button class="row" role="switch" data-k="nTimer"><span class="rt"><span>Timer alerts</span><small>When a timer or a task in it ends</small></span><span class="sw"></span></button>
+<button class="row" role="switch" data-k="live"><span class="rt"><span>Live Activity</span><small>Countdown on the Lock Screen and in the Dynamic Island</small></span><span class="sw"></span></button>
+<button class="row" id="nOpen"><i class="ti ti-bell"></i><span class="rt"><span>Notification settings</span><small id="nNote">Sounds, banners and Lock Screen</small></span><i class="ti ti-chevron-right"></i></button>
+</div>
+</div>
 <div class="sh" id="simH"><span>Display</span></div>
 <div class="grp" id="simG"><button class="row" role="switch" data-k="sim"><span class="rt"><span>Show iPhone status bar</span><small>Preview only · the installed app uses the phone's own</small></span><span class="sw"></span></button></div>
 <div class="sh"><span>Gestures</span></div>
@@ -491,7 +540,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <button class="row" id="rst"><span class="rt"><span class="red">Reset all data</span></span></button>
 </div>
 <input type="file" id="bFile" class="vh" accept=".json,application/json,text/plain">
-<div class="foot">Version 0.9</div>
+<div class="foot">Version 1.0</div>
 </section>
 
 </div>
@@ -579,6 +628,15 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <form class="sbody" id="acF" autocomplete="on"><input id="acU" class="fin" name="username" placeholder="Username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"><input id="acP" class="fin" name="password" type="password" placeholder="Password" autocomplete="new-password" enterkeyhint="go"><div class="err" id="acE" hidden></div><p class="bkp" id="acNote"></p><button type="submit" hidden></button></form>
 </div>
 
+<div class="sheet svs" id="cls">
+<div class="grab"><i class="hdl"></i><div class="shh"><button class="lnk" id="clX">Cancel</button><b id="clT">New paste item</b><button class="lnk b" id="clGo">Save</button></div></div>
+<div class="sbody"><input id="clTi" class="fin" placeholder="Title, like Address or Bio" maxlength="60" autocomplete="off" enterkeyhint="next">
+<textarea id="clTx" class="clta" placeholder="What it pastes. Line breaks and spaces are kept exactly as you type them." spellcheck="false" autocapitalize="sentences"></textarea>
+<div class="err" id="clE" hidden></div>
+<div class="shrow"><button class="pbtn" id="clPaste"><i class="ti ti-clipboard"></i><span>Paste from clipboard</span></button><button class="pbtn" id="clTop"><i class="ti ti-arrow-bar-to-up"></i><span>Move to top</span></button></div>
+<button class="del" id="clDel"><i class="ti ti-trash"></i>Delete paste item</button></div>
+</div>
+
 <div class="al" id="al" role="alertdialog" aria-labelledby="alT"><div class="alb"><b id="alT"></b><p id="alM"></p><div class="alc" id="alC"></div></div></div>
 
 <div class="tm st-ring tk-bubble" id="tm">
@@ -638,7 +696,7 @@ const TH={
 };
 const FZ={s:.93,m:1,l:1.1},CP={compact:9,cozy:13},RD={sharp:6,soft:14,round:22};
 const PF={sans:'-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif',serif:'"New York","Iowan Old Style",Georgia,serif',mono:'ui-monospace,"SF Mono",Menlo,monospace'};
-const DEF={app:'midnight',accent:null,fz:'m',dens:'cozy',corner:'soft',preview:true,labels:true,groups:true,showDone:true,sort:'due',padFont:'sans',timeColor:null,ovColor:null,copyMode:'text',rotate:'off',ret:'done',badges:true,sim:true,theme:'ember',len:25,tmY:0,tmBy:0};
+const DEF={app:'midnight',accent:null,fz:'m',dens:'cozy',corner:'soft',preview:true,labels:true,groups:true,showDone:true,sort:'due',padFont:'sans',timeColor:null,ovColor:null,copyMode:'text',rotate:'off',ret:'done',badges:true,sim:true,theme:'ember',len:25,tmY:0,tmBy:0,kbStyle:'card',kbCols:'2',kbSize:'m',kbPrev:true,kbTap:'type',kbSugg:true,kbHap:true,nItems:true,nLead:'0',nTimer:true,live:true};
 
 /* ---------- Data ---------- */
 const KEY='notes.v3';
@@ -647,13 +705,13 @@ return[mk({title:'Pick up dry cleaning',body:'Ticket 4471 · they close at 7',du
 function seedSaved(){const n=N();return[{id:50,text:'Book club picks\n- Piranesi\n- The Overstory\n- Tomorrow, and Tomorrow, and Tomorrow',updated:n-26*H},{id:51,text:'Apartment questions\nParking included? Pet deposit? Lease length and renewal terms.',updated:n-3*864e5}]}
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!s||!s.items)s={items:seed(),stats:{d:'',n:0,m:0},nid:100,pad:'Packing list\n- charger\n- running shoes\n\nCall back Dana about Saturday'};
-s.set=Object.assign({},DEF,s.set);if(!APP[s.set.app])s.set.app='midnight';if(!Array.isArray(s.saved))s.saved=seedSaved();if(s.padId===undefined)s.padId=null;if(!Array.isArray(s.padPhotos))s.padPhotos=[];s.saved.forEach(x=>{if(!Array.isArray(x.photos))x.photos=[]});if(!Array.isArray(s.plan))s.plan=[];return s}
+s.set=Object.assign({},DEF,s.set);if(!APP[s.set.app])s.set.app='midnight';if(!Array.isArray(s.saved))s.saved=seedSaved();if(s.padId===undefined)s.padId=null;if(!Array.isArray(s.padPhotos))s.padPhotos=[];s.saved.forEach(x=>{if(!Array.isArray(x.photos))x.photos=[]});if(!Array.isArray(s.plan))s.plan=[];if(!Array.isArray(s.clips))s.clips=[];return s}
 let S=load();
 let REV=0;
 const AK='notes.acct';let ACC=null;try{ACC=JSON.parse(localStorage.getItem(AK)||'null')}catch(e){}
 function saveAcc(){try{ACC?localStorage.setItem(AK,JSON.stringify(ACC)):localStorage.removeItem(AK)}catch(e){}}
 let APPLYING=false,pushT=0,pushing=false,pushAgain=false;
-const saveLocal=()=>{REV++;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const saveLocal=()=>{REV++;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}nbSync()};
 const save=()=>{saveLocal();schedPush()};
 function nid(){S.nid=Math.max((S.nid||0)+1,Date.now()*10+Math.floor(Math.random()*10));return S.nid}
 
@@ -1156,11 +1214,16 @@ trk.addEventListener('pointerup',te);trk.addEventListener('pointercancel',te);
 const probe=document.createElement('div');probe.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-left:max(env(safe-area-inset-left,0px),var(--nsl,0px));padding-right:max(env(safe-area-inset-right,0px),var(--nsr,0px))';document.body.appendChild(probe);
 function layout(){if(!FULL)return;const cs=getComputedStyle(probe),l=parseFloat(cs.paddingLeft)||0,r=parseFloat(cs.paddingRight)||0,w=R.clientWidth;
 /* A side strip this wide holds the camera and clock (iPhone Duo); a notch in landscape is narrower and stays empty */
-const rail=Math.max(l,r)>=70;R.classList.toggle('rail',rail);R.classList.toggle('rail-l',rail&&l>r);
-const wide=w-l-r>=720&&window.innerHeight>=440;
+const rail=Math.max(l,r)>=70,wasRail=R.classList.contains('rail');R.classList.toggle('rail',rail);R.classList.toggle('rail-l',rail&&l>r);
+const h=window.innerHeight,wide=w-l-r>=720&&h>=440,changed=wide!==WIDE||rail!==wasRail;
 if(wide!==WIDE){WIDE=wide;R.classList.toggle('wide',wide);setTab(tab)}
-R.style.setProperty('--sp',(wide?14:Math.max(14,Math.round((w-l-r-640)/2)))+'px')}
-window.addEventListener('resize',()=>{if(!R.classList.contains('kb'))layout()});
+/* In the strip the clock, Wi-Fi and camera sit at the top, so the tabs start just below them */
+const need=4*68+12,sab=parseFloat(getComputedStyle(R).getPropertyValue('--sab'))||0;
+R.style.setProperty('--rtop',(h-sab-RTOP>=need?RTOP:Math.max(12,Math.round((h-sab-need)/2)))+'px');
+const pane=wide?(w-l-r)/2:w-l-r;R.style.setProperty('--sp',Math.max(14,Math.round((pane-(wide?600:640))/2))+'px');
+if(changed&&LAID&&R.animate)R.animate([{opacity:.55},{opacity:1}],{duration:240,easing:'ease-out'});LAID=true}
+let lastW=window.innerWidth,LAID=false;const RTOP=226;
+window.addEventListener('resize',()=>{const wc=window.innerWidth!==lastW;lastW=window.innerWidth;if(wc||!R.classList.contains('kb'))requestAnimationFrame(layout)});
 window.addEventListener('orientationchange',()=>setTimeout(layout,250));
 window.addEventListener('nativeinsets',layout);
 
@@ -1203,21 +1266,21 @@ const c=q('#tkChk');if(c)c.onclick=()=>{setDone(i.id,!i.done);paintTask()}}
 function startSession(queue){T={queue,idx:0,run:true,fin:false};applyTheme();tm.classList.remove('fin','q','paused','min');tm.classList.add('on');q('#mini').classList.remove('on');beginSeg();clearInterval(tI);tI=setInterval(tick,250)}
 function startFocus(min,task){startSession([{id:task,min,title:task?((find(task)||{}).title||''):null}])}
 function curSeg(){return T&&T.queue[T.idx]}
-function beginSeg(){const sg=curSeg();T.task=sg.id;T.total=sg.min*M;T.rem=sg.min*M;T.endAt=N()+T.rem;T.run=true;paintTask();updCount();q('#tmPlay i').className='ti ti-player-pause';tm.classList.remove('paused');tick()}
+function beginSeg(start){const sg=curSeg();T.task=sg.id;T.total=sg.min*M;T.rem=sg.min*M;T.endAt=(start||N())+T.rem;T.run=true;paintTask();updCount();q('#tmPlay i').className='ti ti-player-pause';tm.classList.remove('paused');nbTimer();tick()}
 function updCount(){const n=T&&T.queue.length;q('#tmSeg').textContent=n>1?`${T.idx+1}/${n}`:''}
 function fmt(r){const s=Math.ceil(r/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`}
 function tick(){if(!T)return;let r=T.run?T.endAt-N():T.rem;if(r<=0&&!T.fin){segEnd();return}r=Math.max(0,r);const p=1-r/T.total,txt=fmt(r);
 q('#dg').textContent=txt;q('#prg').style.strokeDashoffset=C*p;q('#barf').style.transform=`scaleX(${p})`;q('#mini span').textContent=T.fin?'Done':txt;q('#dgs').textContent=T.run?`of ${Math.round(T.total/M)} min`:'Paused'}
 function record(m){const k=new Date().toDateString();if(S.stats.d!==k)S.stats={d:k,n:0,m:0};S.stats.n++;S.stats.m+=m;save()}
-function segEnd(){record(Math.round(T.total/M));if(T.idx<T.queue.length-1){T.idx++;const nx=curSeg();beginSeg();toast('Up next · '+(nx.title||'Timer'))}else finish()}
+function segEnd(){record(Math.round(T.total/M));if(T.idx<T.queue.length-1){const was=T.endAt;T.idx++;const nx=curSeg();beginSeg(Math.min(was,N()));toast('Up next · '+(nx.title||'Timer'))}else finish()}
 function finish(){T.fin=true;T.run=false;T.rem=0;const mins=T.queue.reduce((a,sg)=>a+sg.min,0),ids=[...new Set(T.queue.map(sg=>sg.id).filter(Boolean))],open=ids.filter(id=>{const i=find(id);return i&&!i.done});
 q('#tEndS').textContent=`${mins} min focused`+(ids.length?` · ${ids.length} task${ids.length>1?'s':''}`:'');
-const d=q('#tDone');d.hidden=!open.length;d.textContent=open.length>1?'Mark all complete':'Mark task done';tm.classList.add('fin');q('#mini span').textContent='Done'}
-function closeTimer(){clearInterval(tI);T=null;tm.classList.remove('on','min','q');q('#mini').classList.remove('on');if(tab===1)renderFocus()}
-function pp(){if(!T||T.fin)return;if(T.run){T.rem=T.endAt-N();T.run=false}else{T.endAt=N()+T.rem;T.run=true}q('#tmPlay i').className='ti ti-player-'+(T.run?'pause':'play');tm.classList.toggle('paused',!T.run);tick()}
-function minimize(v){if(!T)return;tm.classList.toggle('min',v);q('#mini').classList.toggle('on',v)}
+const d=q('#tDone');d.hidden=!open.length;d.textContent=open.length>1?'Mark all complete':'Mark task done';tm.classList.add('fin');q('#mini span').textContent='Done';nbTimer()}
+function closeTimer(){clearInterval(tI);T=null;nbTimer();tm.classList.remove('on','min','q');q('#mini').classList.remove('on');if(tab===1)renderFocus()}
+function pp(){if(!T||T.fin)return;if(T.run){T.rem=T.endAt-N();T.run=false}else{T.endAt=N()+T.rem;T.run=true}q('#tmPlay i').className='ti ti-player-'+(T.run?'pause':'play');tm.classList.toggle('paused',!T.run);nbTimer();tick()}
+function minimize(v){if(!T)return;tm.classList.toggle('min',v);q('#mini').classList.toggle('on',v);tmPersist()}
 q('#tmPlay').onclick=pp;q('#tmMin').onclick=()=>minimize(true);q('#mini').onclick=()=>minimize(false);
-q('#tmAdd').onclick=()=>{if(!T||T.fin)return;T.total+=5*M;if(T.run)T.endAt+=5*M;else T.rem+=5*M;tick()};
+q('#tmAdd').onclick=()=>{if(!T||T.fin)return;T.total+=5*M;if(T.run)T.endAt+=5*M;else T.rem+=5*M;nbTimer();tick()};
 function elapsedMin(){return Math.max(0,Math.round((T.total-(T.run?T.endAt-N():T.rem))/M))}
 q('#tmStop').onclick=()=>{if(!T)return;q('#tqS').textContent=(T.queue.length>1?`Task ${T.idx+1} of ${T.queue.length} · `:'')+`${elapsedMin()} min so far`;tm.classList.add('q')};
 q('#tmKeep').onclick=()=>tm.classList.remove('q');
@@ -1241,7 +1304,7 @@ const curA=S.set.accent||APP[S.set.app].ac;q('#acr').innerHTML=ACCENTS.map(c=>`<
 const a0=APP[S.set.app];q('#tcr').innerHTML=TCOL.map(c=>{const col=c===null?a0.tx2:c==='accent'?(S.set.accent||a0.ac):c;const lbl=c===null?'Default gray':c==='accent'?'Match accent':'Time color '+c;return`<button data-t="${c===null?'':c}" class="${(S.set.timeColor||'')===(c||'')?'on ':''}${c==='accent'?'tcd':''}" style="background:${col}" aria-label="${lbl}">${c==='accent'?'<i class="ti ti-palette"></i>':''}</button>`}).join('');
 q('#ocr').innerHTML=OCOL.map(c=>{const col=c===null?'#f0b25a':c==='accent'?(S.set.accent||a0.ac):c;const lbl=c===null?'Default amber':c==='accent'?'Match accent':'Overdue color '+c;return`<button data-t="${c===null?'':c}" class="${(S.set.ovColor||'')===(c||'')?'on ':''}${c==='accent'?'tcd':''}" style="background:${col}" aria-label="${lbl}">${c==='accent'?'<i class="ti ti-palette"></i>':''}</button>`}).join('');
 q('#thList').innerHTML=Object.entries(TH).map(([k,x])=>`<button class="row th${S.set.theme===k?' on':''}" data-k="${k}">${sw(x.bg,x.ac)}<span class="rt"><span>${x.n}</span><small>${x.d}</small></span><i class="ti ti-check ck"></i></button>`).join('');
-q('#bdl').innerHTML=BADGE.map(b=>`<div>${bdg(b[0])}<span>${b[1]}</span></div>`).join('');
+q('#bdl').innerHTML=BADGE.map(b=>`<div>${bdg(b[0])}<span>${b[1]}</span></div>`).join('');renderClips();
 q('#sLen').textContent=S.set.len+' min';q('#tmYr').value=S.set.tmY||0;q('#tmBr').value=S.set.tmBy||0;qa('#sS [role=switch]').forEach(b=>b.setAttribute('aria-checked',!!S.set[b.dataset.k]));qa('.seg[data-set]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.set[sg.dataset.set])))}
 const upd=()=>{save();applyLook();renderSet();render();retKey()};
 q('#apList').addEventListener('click',e=>{const r=e.target.closest('.ap');if(!r)return;S.set.app=r.dataset.k;S.set.accent=null;S.set.rotate='off';upd()});
@@ -1258,6 +1321,60 @@ q('#pvGo').onclick=()=>startFocus(1,(S.items.find(i=>!i.done)||{}).id||null);
 q('#clrD').onclick=()=>{const n=S.items.filter(i=>i.done).length;if(!n)return toast('Nothing to clear');
 ask(`Clear ${n} completed note${n>1?'s':''}?`,'They\'ll be removed for good.','Clear',()=>{S.items=S.items.filter(i=>!i.done);render();toast(`Cleared ${n} completed`)})};
 q('#rst').onclick=()=>ask('Reset all data?','Your list, saved notes, photos and settings on this device go back to the starting examples.'+(ACC?' You\'ll be logged out here first, so your account keeps its copy.':' Download a backup first if you want to keep them.'),'Reset',()=>{if(ACC)endSession();try{localStorage.removeItem(KEY)}catch(e){}PDB.clear().catch(()=>{});PURL.forEach(u=>URL.revokeObjectURL(u));PURL.clear();stripKey='';S=load();FL=S.set.len;pad.value=S.pad;padMeta();upd();toast('Data reset')});
+
+/* ---------- iPhone app: notifications, Live Activity, widgets, keyboard ---------- */
+var NBH=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.native;
+function nbPost(m){if(NBH)try{NBH.postMessage(m)}catch(e){}}
+var nbT=0;
+function nbSync(){if(!NBH)return;clearTimeout(nbT);nbT=setTimeout(()=>{const a=APP[curApp()],st=S.set;
+nbPost({type:'sync',items:S.items.filter(i=>!i.done).map(i=>({id:i.id,title:i.title||'',body:i.body||'',due:i.due==null?null:i.due,rep:i.rep||'',pinned:!!i.pinned})),
+clips:S.clips.map(c=>({id:String(c.id),title:c.title||'',text:c.text||''})),
+kb:{style:st.kbStyle,cols:+st.kbCols||2,size:st.kbSize,preview:!!st.kbPrev,tap:st.kbTap,sugg:!!st.kbSugg,haptic:!!st.kbHap},
+notif:{items:!!st.nItems,lead:+st.nLead||0,timer:!!st.nTimer,live:!!st.live},
+look:{accent:st.accent||a.ac,bg:a.bg,card:a.card,text:a.tx,sub:a.tx2,time:st.timeColor&&st.timeColor!=='accent'?st.timeColor:null,overdue:st.ovColor&&st.ovColor!=='accent'?st.ovColor:'#f0b25a'}})},350)}
+function tmPersist(){try{T?localStorage.setItem('notes.timer',JSON.stringify({...T,min:tm.classList.contains('min')})):localStorage.removeItem('notes.timer')}catch(e){}}
+function nbTimer(){tmPersist();if(!NBH)return;if(!T){nbPost({type:'timer',state:null});return}const th=TH[S.set.theme],sg=curSeg()||{};
+nbPost({type:'timer',state:{run:!!T.run,fin:!!T.fin,endAt:T.run?T.endAt:null,rem:T.run?null:T.rem,total:T.total,idx:T.idx,title:sg.title||'',queue:T.queue.map(x=>({title:x.title||'',min:x.min})),accent:th.ac,bg:th.bg,name:th.n}})}
+function restoreTimer(){let t=null;try{t=JSON.parse(localStorage.getItem('notes.timer')||'null')}catch(e){}if(!t||!Array.isArray(t.queue)||!t.queue.length||t.fin)return;
+const mn=t.min!==false;delete t.min;T=t;applyTheme();tm.classList.remove('fin','q','paused','min');tm.classList.add('on');if(mn){tm.classList.add('min');q('#mini').classList.add('on')}
+paintTask();updCount();q('#tmPlay i').className='ti ti-player-'+(T.run?'pause':'play');tm.classList.toggle('paused',!T.run);clearInterval(tI);tI=setInterval(tick,250);tick();nbTimer()}
+/* Things done outside the app (notification buttons, widgets, Siri, the keyboard) arrive here */
+function applyOps(ops){let ch=false;ops.forEach(o=>{if(!o)return;
+if(o.op==='done'){const i=find(+o.id);if(i&&!i.done){setDone(i.id,true);ch=true}}
+else if(o.op==='snooze'){const i=find(+o.id);if(i&&!i.done){i.due=o.until?+o.until:N()+(+o.min||10)*M;ch=true}}
+else if(o.op==='add'&&o.title){S.items.unshift({id:nid(),title:String(o.title).slice(0,300),body:o.body?String(o.body):'',due:o.due?+o.due:null,done:false,pinned:false,rep:'',created:N()});ch=true}
+else if(o.op==='clipAdd'&&o.clip&&o.clip.text!=null){const id=String(o.clip.id||nid());if(!S.clips.some(c=>String(c.id)===id)){S.clips.push({id,title:String(o.clip.title||'Paste'),text:String(o.clip.text)});ch=true}}
+else if(o.op==='clipDel'){const n=S.clips.length;S.clips=S.clips.filter(c=>String(c.id)!==String(o.id));if(S.clips.length!==n)ch=true}});
+if(ch){save();render();if(tab===1)renderFocus();renderClips()}}
+function route(r){r=String(r||'');closeSheet();
+if(r==='new'){if(!WIDE)setTab(0);setTimeout(()=>openEdit(null),60)}
+else if(r==='timer'){if(T)minimize(false);else setTab(1)}
+else if(r.startsWith('timer/')){const m=Math.max(1,Math.min(180,parseInt(r.slice(6),10)||S.set.len));if(T)minimize(false);else startFocus(m,null)}
+else if(r==='notepad'){setTab(2);setTimeout(()=>pad.focus(),120)}
+else if(r.startsWith('item/')){const i=find(+r.slice(5));if(!WIDE)setTab(0);if(i)setTimeout(()=>openEdit(i.id),60)}
+else if(r==='keyboard'){setTab(3);setTimeout(()=>{const k=q('#natS');if(k)k.scrollIntoView({block:'start'})},80)}
+else if(r==='list'){if(!WIDE)setTab(0)}}
+window.NB={recv(m){if(!m)return;if(Array.isArray(m.ops)&&m.ops.length)applyOps(m.ops);if(m.open)route(m.open);if(m.perm)q('#nNote').textContent=m.perm}};
+/* Paste items for the keyboard */
+let CL=null;
+function renderClips(){const L=q('#clList');if(!L)return;
+L.innerHTML=S.clips.length?S.clips.map(c=>{const first=(c.text||'').split('\n').find(x=>x.trim())||'';return`<button class="row" data-id="${esc(String(c.id))}"><span class="rt"><span>${esc(c.title||'Untitled')}</span><small>${esc(first)}</small></span><i class="ti ti-chevron-right"></i></button>`}).join(''):'<div class="row"><span class="rt"><span style="color:var(--tx2)">No paste items yet</span><small>Add text you paste often, like your address. It shows up under the clipboard key.</small></span></div>';
+const st=S.set,cols=+st.kbCols||2,hgt={s:38,m:50,l:66}[st.kbSize]||50,pv=q('#kbpv');pv.className='kbpv '+st.kbStyle;
+const ex=S.clips.length?S.clips.slice(0,cols*2-1):[{title:'Address',text:'221B Baker Street'},{title:'Email',text:'me@example.com'},{title:'Bio',text:'Designer in Brooklyn'}];
+pv.innerHTML=`<div class="kbh">Paste<span>＋ New</span></div><div class="kbg" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">`+ex.map(c=>{const first=(c.text||'').split('\n').find(x=>x.trim())||'';return`<div class="kbb" style="height:${hgt+(st.kbPrev&&st.kbSize!=='s'?14:0)}px"><b>${esc(c.title||'Untitled')}</b>${st.kbPrev&&st.kbSize!=='s'?`<small>${esc(first)}</small>`:''}</div>`}).join('')+`<div class="kbb add" style="height:${hgt+(st.kbPrev&&st.kbSize!=='s'?14:0)}px"><b>＋</b></div></div>`}
+function openClip(id){CL=id==null?null:S.clips.find(c=>String(c.id)===String(id))||null;q('#clT').textContent=CL?'Edit paste item':'New paste item';q('#clTi').value=CL?CL.title:'';q('#clTx').value=CL?CL.text:'';q('#clE').hidden=true;q('#clDel').hidden=!CL;q('#clTop').hidden=!CL||S.clips[0]===CL;openSheet('#cls');if(!CL)setTimeout(()=>q('#clTi').focus(),300)}
+q('#clList').addEventListener('click',e=>{const r=e.target.closest('[data-id]');if(r)openClip(r.dataset.id)});
+q('#clAdd').onclick=()=>openClip(null);q('#clX').onclick=closeSheet;
+q('#clTi').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q('#clTx').focus()}});
+q('#clGo').onclick=()=>{const t=q('#clTi').value.trim(),x=q('#clTx').value,E=q('#clE');
+if(!x.trim()){E.textContent='Add the text it should paste';E.hidden=false;return}
+if(!t){E.textContent='Give it a title so you can find it in the grid';E.hidden=false;return}
+if(CL){CL.title=t;CL.text=x}else S.clips.push({id:String(nid()),title:t,text:x});save();closeSheet();renderClips();toast(CL?'Paste item saved':'Paste item added')};
+q('#clDel').onclick=()=>{if(!CL)return;const c=CL,k=S.clips.indexOf(c);S.clips.splice(k,1);save();closeSheet();renderClips();toast('Paste item deleted',()=>{S.clips.splice(k,0,c);save();renderClips()})};
+q('#clTop').onclick=()=>{if(!CL)return;S.clips.splice(S.clips.indexOf(CL),1);S.clips.unshift(CL);save();renderClips();q('#clTop').hidden=true;toast('Moved to the top of the grid')};
+q('#clPaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)return toast('The clipboard is empty');const ta=q('#clTx');ta.value=ta.value?ta.value+(ta.value.endsWith('\n')?'':'\n')+t:t}catch(e){toast('Couldn\'t read the clipboard')}};
+q('#kbSetup').onclick=()=>nbPost({type:'openSettings'});q('#nOpen').onclick=()=>nbPost({type:'openSettings',to:'notifications'});
+if(NBH)q('#natS').hidden=false;
 
 /* ---------- Keyboard ---------- */
 function retKey(){const t=S.set.ret==='done'?'done':'enter';q('#pad').setAttribute('enterkeyhint',t);q('#eB').setAttribute('enterkeyhint',t)}
@@ -1278,7 +1395,7 @@ if(TOP&&location.protocol==='https:'&&'serviceWorker'in navigator)navigator.serv
 
 /* ---------- Start ---------- */
 if(S.set.rotate==='open'){S.rot=(S.rot||0)+1;save()}
-applyLook();retKey();render();layout();setTab(0);renderSet();renderCopyBtn();
+applyLook();retKey();render();layout();setTab(0);renderSet();renderCopyBtn();restoreTimer();nbPost({type:'ready'});nbSync();
 if(ACC)setTimeout(()=>{if(ACC.dirty)push();else pull()},800);
 setTimeout(()=>S.saved.forEach(cs=>{if(cs.share&&cs.share.pending)publish(cs).catch(()=>{})}),2500);
 window.addEventListener('online',()=>{if(ACC)(ACC.dirty?push():pull())});
@@ -1286,7 +1403,7 @@ setInterval(()=>{if(ACC&&!document.hidden)pull()},9e4);
 /* Remove photos no note uses any more (left over from deleted or edited photos) */
 setTimeout(()=>PDB.keys().then(ks=>{const keep=allPhotoIds();ks.filter(k=>!keep.has(k)).forEach(k=>PDB.del(k).catch(()=>{}))}).catch(()=>{}),3000);
 setInterval(()=>{if(S.set.rotate!=='off'&&curApp()!==R.dataset.app){applyLook();if(tab===3)renderSet()}if(!g&&!cur)render()},6e4);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){flushPad();if(ACC&&ACC.dirty){clearTimeout(pushT);push()}}else{render();if(T)tick();if(ACC)pull()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)nbPost({type:'ready'});if(document.hidden){flushPad();if(ACC&&ACC.dirty){clearTimeout(pushT);push()}}else{render();if(T)tick();if(ACC)pull()}});
 window.addEventListener('pagehide',flushPad);
 })();
 </script>

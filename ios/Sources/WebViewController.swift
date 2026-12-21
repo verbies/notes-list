@@ -3,13 +3,15 @@ import WebKit
 
 /// Full-screen web view that runs the Notes web app from Vercel.
 /// Site updates show up on the next launch without rebuilding the app.
-final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
 
     /// Change this if the site moves to a new address (also update WKAppBoundDomains in project.yml).
     static let appURL = URL(string: "https://notes-app-vercel-chi.vercel.app/")!
     static let background = UIColor(red: 16/255, green: 17/255, blue: 19/255, alpha: 1)
 
     private var webView: WKWebView!
+    /// True once the page has said it's ready for routes and queued ops
+    private(set) var isReady = false
     private var triedCache = false
     private lazy var offlineView = makeOfflineView()
 
@@ -20,7 +22,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         config.websiteDataStore = .default()          // keeps your notes between launches
         config.limitsNavigationsToAppBoundDomains = true
         config.allowsInlineMediaPlayback = true
-        config.applicationNameForUserAgent = "Mobile/15E148 NotesApp/1.2"   // tells the page it's inside the app
+        config.applicationNameForUserAgent = "Mobile/15E148 NotesApp/1.3"   // tells the page it's inside the app
+        config.userContentController.add(WeakMessageHandler(self), name: "native")
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
@@ -41,13 +44,66 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        AppRouter.shared.web = self
         load(policy: .useProtocolCachePolicy)
+        NotificationCenter.default.addObserver(self, selector: #selector(deliverPending), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(deliverPending), name: .notesOps, object: nil)
+    }
+
+    // MARK: Messages from the page
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
+        switch type {
+        case "ready":
+            isReady = true
+            deliverPending()
+        case "sync":
+            Bridge.handleSync(body)
+            reportPermission()
+        case "timer":
+            Bridge.handleTimer(body["state"])
+        case "openSettings":
+            var url = URL(string: UIApplication.openSettingsURLString)
+            if body["to"] as? String == "notifications", #available(iOS 16.0, *) {
+                url = URL(string: UIApplication.openNotificationSettingsURLString)
+            }
+            if let url { UIApplication.shared.open(url) }
+        default: break
+        }
+    }
+
+    /// Hands the page anything done outside it (notification buttons, widgets, Siri, the keyboard) and any link to open.
+    @objc func deliverPending() {
+        guard isReady, UIApplication.shared.applicationState != .background else { return }
+        let ops = SharedStore.takeOps()
+        let route = AppRouter.shared.takeRoute()
+        if ops.isEmpty && route == nil { return }
+        var msg: [String: Any] = ["ops": ops]
+        if let route { msg["open"] = route }
+        send(msg) { ok in if !ok { ops.forEach(SharedStore.addOp) } }
+    }
+
+    func deliver(route: String) { send(["open": route]) }
+
+    private func send(_ msg: [String: Any], done: ((Bool) -> Void)? = nil) {
+        guard let d = try? JSONSerialization.data(withJSONObject: msg), let json = String(data: d, encoding: .utf8) else { done?(false); return }
+        webView.evaluateJavaScript("window.NB&&NB.recv(\(json));true") { r, err in done?(err == nil && (r as? Bool) == true) }
+    }
+
+    private func reportPermission() {
+        Notifier.withPermission { ok in
+            DispatchQueue.main.async {
+                self.send(["perm": ok ? "Sounds, banners and Lock Screen" : "Notifications are off for Notes · tap to turn them on"])
+            }
+        }
     }
 
     // MARK: Screen size, rotation and the side strip (iPhone Duo)
 
     /// Phones stay upright. Big screens, like the iPhone Duo opened up, turn with the device.
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        if UIDevice.current.userInterfaceIdiom == .pad { return .all }
         let b = view.window?.bounds ?? view.bounds
         return min(b.width, b.height) >= 600 ? .allButUpsideDown : .portrait
     }
@@ -83,6 +139,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     private func load(policy: URLRequest.CachePolicy) {
+        isReady = false
         webView.load(URLRequest(url: Self.appURL, cachePolicy: policy, timeoutInterval: 12))
     }
 
@@ -113,6 +170,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     // The page went blank after iOS reclaimed memory in the background: reload it
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        isReady = false
         webView.reload()
     }
 
@@ -195,5 +253,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             stack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -40),
         ])
         return container
+    }
+}
+
+/// Keeps the page's message handler from holding on to the view controller forever
+private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ target: WKScriptMessageHandler) { self.target = target }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        target?.userContentController(c, didReceive: m)
     }
 }

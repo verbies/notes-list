@@ -41,10 +41,10 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
-      - name: Build app (unsigned)
+      - name: Build app (signed later)
         working-directory: ios
         run: |
-          set -o pipefail
+          set +e
           xcodebuild \
             -project Notes.xcodeproj \
             -scheme Notes \
@@ -54,7 +54,15 @@ jobs:
             -derivedDataPath build \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -n 40
+            build > build.log 2>&1
+          code=$?
+          grep -E 'error:|BUILD (SUCCEEDED|FAILED)' build.log | head -n 150
+          if [ $code -ne 0 ]; then
+            echo "----- errors with context -----"
+            grep -B3 -A8 'error:' build.log | head -n 300
+            tail -n 40 build.log
+            exit $code
+          fi
 
       - name: Check the iOS SDK (27.1 or later fills the iPhone Duo screen)
         working-directory: ios
@@ -67,11 +75,26 @@ jobs:
             exit 1
           fi
 
-      - name: Package IPA
+      - name: Check the keyboard and widgets are inside
+        working-directory: ios
+        run: |
+          app=build/Build/Products/Release-iphoneos/Notes.app
+          ls "$app/PlugIns"
+          for x in NotesKeyboard NotesWidgets; do
+            test -f "$app/PlugIns/$x.appex/$x" || { echo "::error::$x.appex is missing from the app"; exit 1; }
+            /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$app/PlugIns/$x.appex/Info.plist"
+          done
+          test -f "$app/PlugIns/NotesKeyboard.appex/emoji.json" || { echo "::error::emoji.json is missing from the keyboard"; exit 1; }
+
+      - name: Package IPA (ad-hoc signed with entitlements, so re-signers keep the App Group)
         working-directory: ios
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Notes.app Payload/
+          codesign -f -s - --entitlements Keyboard/NotesKeyboard.entitlements Payload/Notes.app/PlugIns/NotesKeyboard.appex
+          codesign -f -s - --entitlements Widgets/NotesWidgets.entitlements Payload/Notes.app/PlugIns/NotesWidgets.appex
+          codesign -f -s - --entitlements Sources/Notes.entitlements Payload/Notes.app
+          codesign -d --entitlements - Payload/Notes.app/PlugIns/NotesKeyboard.appex 2>/dev/null | head -20
           zip -qry Notes.ipa Payload
           ls -lh Notes.ipa
 
@@ -88,5 +111,5 @@ jobs:
         run: |
           gh release create "build-${{ github.run_number }}" ios/Notes.ipa \
             --title "Notes for iPhone, build ${{ github.run_number }}" \
-            --notes "Unsigned IPA for sideloading (AltStore, Sideloadly, or similar re-sign it on install). The app loads https://notes-app-vercel-chi.vercel.app/ so site updates arrive without a new IPA." \
+            --notes "IPA for sideloading: re-sign it with your certificate on install. Includes the Notes keyboard and widgets (App Group group.com.verbies.notes). The app loads https://notes-app-vercel-chi.vercel.app/ so site updates arrive without a new IPA." \
             --latest

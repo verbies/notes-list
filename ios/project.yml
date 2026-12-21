@@ -1,10 +1,23 @@
-# XcodeGen spec. The GitHub Action turns this into Notes.xcodeproj and builds an unsigned IPA.
+# XcodeGen spec. The GitHub Action turns this into Notes.xcodeproj and builds the IPA.
+# Three targets: the app, the Notes keyboard, and the widgets (Home/Lock Screen + timer Live Activity).
+# They share data through the App Group below.
 name: Notes
 options:
   bundleIdPrefix: com.verbies
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "17.0"
   createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "1.3"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+    GENERATE_INFOPLIST_FILE: NO
 
 targets:
   Notes:
@@ -13,12 +26,21 @@ targets:
     sources:
       - Sources
       - Resources
+      - Shared
+    dependencies:
+      - target: NotesKeyboard
+      - target: NotesWidgets
+    entitlements:
+      path: Sources/Notes.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.verbies.notes
     info:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: Notes
         CFBundleName: Notes
-        CFBundleShortVersionString: "1.2"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSRequiresIPhoneOS: true
         UILaunchScreen:
@@ -33,26 +55,101 @@ targets:
             UIWindowSceneSessionRoleApplication:
               - UISceneConfigurationName: Default Configuration
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
-        # Phones stay upright (WebViewController limits it); the opened iPhone Duo turns freely
+        # Phones stay upright (WebViewController limits it); the opened iPhone Duo and iPad turn freely
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
         # Lets the web app's service worker run inside the app, so it works offline
         WKAppBoundDomains:
           - notes-app-vercel-chi.vercel.app
+        # Timer on the Lock Screen and in the Dynamic Island
+        NSSupportsLiveActivities: true
+        # notesapp://… links from widgets
+        CFBundleURLTypes:
+          - CFBundleURLName: com.verbies.notes
+            CFBundleURLSchemes:
+              - notesapp
+        # Press and hold the app icon
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: new
+            UIApplicationShortcutItemTitle: New Item
+            UIApplicationShortcutItemIconSymbolName: square.and.pencil
+          - UIApplicationShortcutItemType: timer
+            UIApplicationShortcutItemTitle: Start Timer
+            UIApplicationShortcutItemIconSymbolName: hourglass
+          - UIApplicationShortcutItemType: notepad
+            UIApplicationShortcutItemTitle: Notepad
+            UIApplicationShortcutItemIconSymbolName: note.text
+          - UIApplicationShortcutItemType: keyboard
+            UIApplicationShortcutItemTitle: Paste Items
+            UIApplicationShortcutItemIconSymbolName: doc.on.clipboard
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.verbies.notes
         PRODUCT_NAME: Notes
-        MARKETING_VERSION: "1.2"
-        CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        TARGETED_DEVICE_FAMILY: "1"
-        SWIFT_VERSION: "5.0"
-        GENERATE_INFOPLIST_FILE: NO
-        CODE_SIGNING_ALLOWED: NO
-        CODE_SIGNING_REQUIRED: NO
-        CODE_SIGN_IDENTITY: ""
     scheme: {}
+
+  NotesKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - Shared/SharedStore.swift
+    entitlements:
+      path: Keyboard/NotesKeyboard.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.verbies.notes
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Notes
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            # Full Access lets the keyboard read your paste items and use the clipboard
+            RequestsOpenAccess: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.verbies.notes.keyboard
+        PRODUCT_NAME: NotesKeyboard
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  NotesWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+    entitlements:
+      path: Widgets/NotesWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.verbies.notes
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Notes
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.verbies.notes.widgets
+        PRODUCT_NAME: NotesWidgets
+        APPLICATION_EXTENSION_API_ONLY: YES

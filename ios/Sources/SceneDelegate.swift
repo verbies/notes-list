@@ -1,7 +1,8 @@
 import UIKit
 
 /// iOS 27 apps start through a scene. This also lets the app fill the iPhone Duo's
-/// inner screen and resize when it folds or unfolds.
+/// inner screen and resize when it folds or unfolds. Links from widgets (notesapp://…)
+/// and Home Screen quick actions arrive here too.
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
@@ -13,5 +14,18 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = WebViewController()
         window.makeKeyAndVisible()
         self.window = window
+
+        if let item = connectionOptions.shortcutItem { AppRouter.shared.open(item.type) }
+        if let url = connectionOptions.urlContexts.first?.url, let r = AppRouter.route(from: url) { AppRouter.shared.open(r) }
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        if let url = URLContexts.first?.url, let r = AppRouter.route(from: url) { AppRouter.shared.open(r) }
+    }
+
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        AppRouter.shared.open(shortcutItem.type)
+        completionHandler(true)
     }
 }

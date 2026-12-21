@@ -1,0 +1,175 @@
+import UIKit
+
+/// One key cap: rounded, flat gray in dark mode, white with a hairline shadow in light mode.
+final class KeyCapView: UIView {
+    let label = UILabel()
+    let icon = UIImageView()
+    private(set) var kind: KeyKind = .space
+    var labelOffsetY: CGFloat = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        layer.cornerRadius = 8.5
+        layer.cornerCurve = .continuous
+        label.textAlignment = .center
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.6
+        icon.contentMode = .center
+        addSubview(label)
+        addSubview(icon)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func configure(kind: KeyKind, title: String?, symbol: String?, symbolPoint: CGFloat = 20, symbolWeight: UIImage.SymbolWeight = .regular,
+                   font: UIFont, palette p: KBPalette, pressed: Bool, blue: Bool = false, dimmed: Bool = false) {
+        self.kind = kind
+        label.text = title
+        label.font = font
+        label.isHidden = title == nil
+        if let symbol {
+            let cfg = UIImage.SymbolConfiguration(pointSize: symbolPoint, weight: symbolWeight)
+            icon.image = UIImage(systemName: symbol, withConfiguration: cfg)
+            icon.isHidden = false
+        } else { icon.isHidden = true }
+        let fg = blue ? UIColor.white : p.text
+        label.textColor = dimmed ? fg.withAlphaComponent(0.35) : fg
+        icon.tintColor = dimmed ? fg.withAlphaComponent(0.35) : fg
+        backgroundColor = blue ? (pressed ? p.blue.withAlphaComponent(0.75) : p.blue) : (pressed ? p.keyPressed : p.key)
+        if p.dark {
+            layer.shadowOpacity = 0
+        } else {
+            layer.shadowColor = p.shadow.cgColor
+            layer.shadowOffset = CGSize(width: 0, height: 1)
+            layer.shadowRadius = 0
+            layer.shadowOpacity = 1
+        }
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        label.frame = bounds.insetBy(dx: 2, dy: 0).offsetBy(dx: 0, dy: labelOffsetY)
+        icon.frame = bounds
+        if layer.shadowOpacity > 0 {
+            layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
+        }
+    }
+}
+
+/// The balloon that pops up above a letter while your finger is on it.
+final class KeyPopupView: UIView {
+    private let shape = CAShapeLayer()
+    private let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        layer.addSublayer(shape)
+        label.textAlignment = .center
+        addSubview(label)
+        shape.shadowColor = UIColor.black.cgColor
+        shape.shadowOpacity = 0.28
+        shape.shadowRadius = 4
+        shape.shadowOffset = CGSize(width: 0, height: 1)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// `key` is in this view's superview's coordinates; the popup fills that superview.
+    func show(text: String, key k: CGRect, in bounds: CGRect, palette p: KBPalette) {
+        frame = bounds
+        let ext: CGFloat = k.width < 44 ? 11 : 8
+        let pw = k.width + 2 * ext
+        let th = max(34, min(k.height * 1.08, k.minY - 2))
+        var tx = k.midX - pw / 2
+        tx = max(2, min(bounds.width - 2 - pw, tx))
+        let top = CGRect(x: tx, y: max(0, k.minY - th - 4), width: pw, height: th)
+        let neckBottom = k.minY + min(12, k.height * 0.28)
+        let r: CGFloat = 10, r2: CGFloat = 8.5
+
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: top.minX, y: top.minY + r))
+        path.addArc(withCenter: CGPoint(x: top.minX + r, y: top.minY + r), radius: r, startAngle: .pi, endAngle: 1.5 * .pi, clockwise: true)
+        path.addLine(to: CGPoint(x: top.maxX - r, y: top.minY))
+        path.addArc(withCenter: CGPoint(x: top.maxX - r, y: top.minY + r), radius: r, startAngle: 1.5 * .pi, endAngle: 0, clockwise: true)
+        path.addLine(to: CGPoint(x: top.maxX, y: top.maxY - 2))
+        path.addCurve(to: CGPoint(x: k.maxX, y: neckBottom),
+                      controlPoint1: CGPoint(x: top.maxX, y: top.maxY + (neckBottom - top.maxY) * 0.45),
+                      controlPoint2: CGPoint(x: k.maxX, y: top.maxY + (neckBottom - top.maxY) * 0.4))
+        path.addLine(to: CGPoint(x: k.maxX, y: k.maxY - r2))
+        path.addArc(withCenter: CGPoint(x: k.maxX - r2, y: k.maxY - r2), radius: r2, startAngle: 0, endAngle: 0.5 * .pi, clockwise: true)
+        path.addLine(to: CGPoint(x: k.minX + r2, y: k.maxY))
+        path.addArc(withCenter: CGPoint(x: k.minX + r2, y: k.maxY - r2), radius: r2, startAngle: 0.5 * .pi, endAngle: .pi, clockwise: true)
+        path.addLine(to: CGPoint(x: k.minX, y: neckBottom))
+        path.addCurve(to: CGPoint(x: top.minX, y: top.maxY - 2),
+                      controlPoint1: CGPoint(x: k.minX, y: top.maxY + (neckBottom - top.maxY) * 0.4),
+                      controlPoint2: CGPoint(x: top.minX, y: top.maxY + (neckBottom - top.maxY) * 0.45))
+        path.close()
+
+        shape.path = path.cgPath
+        shape.fillColor = p.popup.cgColor
+        shape.shadowOpacity = p.dark ? 0.35 : 0.22
+        label.text = text
+        label.textColor = p.text
+        label.font = .systemFont(ofSize: text.count > 1 ? 26 : 34, weight: .regular)
+        label.frame = top.offsetBy(dx: 0, dy: -2)
+        isHidden = false
+    }
+}
+
+/// Long-press on e, a, n… shows the accented versions; slide to pick.
+final class AccentPickerView: UIView {
+    private var cells: [UILabel] = []
+    private let highlight = UIView()
+    private(set) var selected = 0
+    private(set) var options: [String] = []
+    private let cellW: CGFloat
+
+    init(options: [String], key k: CGRect, in bounds: CGRect, cellWidth: CGFloat, palette p: KBPalette) {
+        self.options = options
+        self.cellW = cellWidth
+        let w = CGFloat(options.count) * cellWidth + 12
+        let h = k.height + 8
+        var x = k.minX - 6
+        if x + w > bounds.width - 2 { x = k.maxX + 6 - w }
+        x = max(2, x)
+        super.init(frame: CGRect(x: x, y: max(0, k.minY - h - 6), width: w, height: h))
+        isUserInteractionEnabled = false
+        backgroundColor = p.popup
+        layer.cornerRadius = 10
+        layer.cornerCurve = .continuous
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = p.dark ? 0.35 : 0.22
+        layer.shadowRadius = 5
+        layer.shadowOffset = CGSize(width: 0, height: 1)
+        highlight.backgroundColor = p.blue
+        highlight.layer.cornerRadius = 7
+        highlight.layer.cornerCurve = .continuous
+        addSubview(highlight)
+        for (i, o) in options.enumerated() {
+            let l = UILabel(frame: CGRect(x: 6 + CGFloat(i) * cellWidth, y: 4, width: cellWidth, height: h - 8))
+            l.text = o
+            l.textAlignment = .center
+            l.font = .systemFont(ofSize: 26)
+            l.textColor = p.text
+            addSubview(l)
+            cells.append(l)
+        }
+        // Start on the option nearest the key, like the system keyboard
+        let start = k.midX - x - 6
+        select(Int(max(0, start) / cellWidth), palette: p)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func select(_ i: Int, palette p: KBPalette) {
+        selected = max(0, min(options.count - 1, i))
+        highlight.frame = cells[selected].frame.insetBy(dx: 1, dy: 0)
+        for (k, c) in cells.enumerated() { c.textColor = k == selected ? .white : p.text }
+    }
+
+    func select(atX x: CGFloat, palette p: KBPalette) {
+        select(Int((x - frame.minX - 6) / cellW), palette: p)
+    }
+
+    var choice: String { options[selected] }
+}
