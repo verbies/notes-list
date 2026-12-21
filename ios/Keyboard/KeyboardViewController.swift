@@ -69,14 +69,39 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         toast.alpha = 0
         view.addSubview(toast)
 
+    }
+
+    /// Ask iOS for our height once the view is in its window (a constraint added earlier is ignored)
+    private func ensureHeightConstraint() {
+        guard heightC == nil else { return }
         let h = view.heightAnchor.constraint(equalToConstant: desiredHeight())
         h.priority = UILayoutPriority(999)
         h.isActive = true
         heightC = h
     }
 
+    /// Touches near the screen edges (q, p, a, shift, delete, the bottom row) are normally held back
+    /// while iOS checks for a system swipe. Keyboards that feel instant turn that off.
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        undelayTouches()
+        writeStatus()
+    }
+
+    private func undelayTouches() {
+        var v: UIView? = view
+        while let cur = v {
+            cur.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false; $0.delaysTouchesEnded = false }
+            v = cur.superview
+        }
+        view.window?.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false; $0.delaysTouchesEnded = false }
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        ensureHeightConstraint()
         loadShared()
         mode = .keys
         entry = .none
@@ -89,18 +114,28 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         super.viewDidLayoutSubviews()
         let h = desiredHeight()
         if abs((heightC?.constant ?? 0) - h) > 0.5 { heightC?.constant = h }
-        layoutPanels()
+        let sig = "\(view.bounds.size)|\(view.safeAreaInsets.bottom)|\(mode)|\(entry)|\(kbLayer)|\(kb.sugg)|\(needsInputModeSwitchKey)"
+        if sig != layoutSig { layoutSig = sig; layoutPanels() }
+    }
+    private var layoutSig = ""
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        view.setNeedsLayout()
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         updateAppearance()
+        // Our own keystrokes already refreshed everything; only react to cursor moves and field changes
+        if Date().timeIntervalSince(lastOwnEdit) < 0.15 { return }
         autoCap()
         updateReturn()
         updateSuggestions()
         keysView.shift = shift
         keysView.repaint()
     }
+    private var lastOwnEdit = Date.distantPast
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
@@ -109,11 +144,21 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     // MARK: Shared data (needs Full Access to read the App Group)
 
+    /// The App Group is readable only with Full Access, and only if the signing certificate kept it
+    private var groupOK: Bool { hasFullAccess && SharedStore.container != nil }
+
     private func loadShared() {
         clipPanel.fullAccess = hasFullAccess
+        clipPanel.linked = groupOK
         guard hasFullAccess else { kb = SharedKB(); clips = []; clipPanel.clips = []; return }
-        kb = SharedStore.read(SharedKB.self, "kb.json") ?? SharedKB()
-        clips = SharedStore.read([SharedClip].self, "clips.json") ?? []
+        if groupOK {
+            kb = SharedStore.read(SharedKB.self, "kb.json") ?? SharedKB()
+            clips = SharedStore.read([SharedClip].self, "clips.json") ?? []
+        } else {
+            // No shared container: keep paste items in the keyboard itself so they still work
+            kb = SharedKB()
+            clips = (UserDefaults.standard.data(forKey: "localClips")).flatMap { try? JSONDecoder().decode([SharedClip].self, from: $0) } ?? []
+        }
         if let look = SharedStore.read(SharedLook.self, "look.json"), let (r, g, b) = hexRGB(look.accent) {
             clipPanel.accent = UIColor(red: r, green: g, blue: b, alpha: 1)
         }
@@ -123,41 +168,74 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     // MARK: Layout
 
+    /// Lets the Notes app show whether the keyboard is connected
+    private func writeStatus() {
+        guard groupOK else { return }
+        let st: [String: Any] = ["fullAccess": hasFullAccess, "at": Date().timeIntervalSince1970 * 1000]
+        if let d = try? JSONSerialization.data(withJSONObject: st), let u = SharedStore.url("kbstatus.json") {
+            try? d.write(to: u, options: .atomic)
+        }
+    }
+
+    private func saveClips() {
+        if groupOK { SharedStore.write(clips, "clips.json") }
+        else { UserDefaults.standard.set(try? JSONEncoder().encode(clips), forKey: "localClips") }
+    }
+
     private var width: CGFloat {
         let w = view.bounds.width
         return w > 100 ? w : (view.window?.windowScene?.screen.bounds.width ?? 390)
     }
 
+    /// The strip at the very bottom (home indicator) that iOS covers
+    private var safeBottom: CGFloat { view.safeAreaInsets.bottom }
+
     private func desiredHeight() -> CGFloat {
         let m = KBMetrics(width: width)
+        let content: CGFloat
         switch entry {
-        case .search: return EntryBar.searchHeight + m.height(bar: false)
-        case .clipTitle: return EntryBar.titleHeight + m.height(bar: false)
-        case .none: return mode == .keys ? m.height(bar: kb.sugg) : m.height(bar: true)
+        case .search: content = EntryBar.searchHeight + m.height(bar: false)
+        case .clipTitle: content = EntryBar.titleHeight + m.height(bar: false)
+        case .none: content = mode == .keys ? m.height(bar: kb.sugg) : m.height(bar: true)
         }
+        return content + safeBottom
     }
 
+    /// Lays everything out inside the space iOS actually gave us (which can be less than we asked for):
+    /// the bottom row always sits just above the home indicator, keys shrink a little if needed,
+    /// and the suggestions bar is dropped before anything gets cut off.
     private func layoutPanels() {
         let b = view.bounds
+        let area = CGRect(x: 0, y: 0, width: b.width, height: max(0, b.height - safeBottom))
         let showKeys = mode == .keys || entry != .none
         keysView.isHidden = !showKeys
         emojiPanel.isHidden = !(mode == .emoji && entry == .none)
         clipPanel.isHidden = !(mode == .clips && entry == .none)
         entryBar.isHidden = entry == .none
-        bar.isHidden = !(showKeys && entry == .none && kb.sugg)
 
+        var m = KBMetrics(width: b.width)
+        let bottomPad = KBMetrics.bottomPad
         if entry != .none {
             let eh = entry == .search ? EntryBar.searchHeight : EntryBar.titleHeight
             entryBar.frame = CGRect(x: 0, y: 0, width: b.width, height: eh)
-            keysView.frame = CGRect(x: 0, y: eh, width: b.width, height: max(0, b.height - eh))
-            keysView.top = KBMetrics.topNoBar
+            let kh = max(0, area.height - eh)
+            keysView.frame = CGRect(x: 0, y: eh, width: b.width, height: kh)
+            m = m.fitted(rows: kh - KBMetrics.topNoBar - bottomPad)
+            keysView.top = kh - bottomPad - m.rowsHeight
+            bar.isHidden = true
         } else {
-            keysView.frame = b
-            keysView.top = kb.sugg ? KBMetrics.topWithBar : KBMetrics.topNoBar
-            bar.frame = CGRect(x: 0, y: 0, width: b.width, height: KBMetrics.barHeight)
+            keysView.frame = area
+            let wantBar = kb.sugg && showKeys
+            let rowsRoom = area.height - bottomPad - (wantBar ? KBMetrics.topWithBar : KBMetrics.topNoBar)
+            let showBar = wantBar && rowsRoom >= m.rowsHeight * 0.85
+            m = m.fitted(rows: area.height - bottomPad - (showBar ? KBMetrics.topWithBar : KBMetrics.topNoBar))
+            keysView.top = area.height - bottomPad - m.rowsHeight
+            bar.isHidden = !showBar
+            bar.frame = CGRect(x: 0, y: max(0, keysView.top - KBMetrics.topWithBar), width: b.width, height: KBMetrics.barHeight)
         }
-        emojiPanel.frame = b
-        clipPanel.frame = b
+        keysView.fit = m
+        emojiPanel.frame = area
+        clipPanel.frame = area
         keysView.entry = entry != .none
         keysView.showGlobe = needsInputModeSwitchKey && entry == .none
         keysView.layer_ = kbLayer
@@ -175,6 +253,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         updateSuggestions()
         let h = desiredHeight()
         heightC?.constant = h
+        layoutSig = ""
         view.setNeedsLayout()
         layoutPanels()
     }
@@ -328,6 +407,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }
 
     private func afterEdit() {
+        lastOwnEdit = Date()
         autoCap()
         updateReturn()
         updateSuggestions()
@@ -403,12 +483,6 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         return w
     }
 
-    private func misspelled(_ w: String) -> Bool {
-        let n = (w as NSString).length
-        guard n > 0 else { return false }
-        return checker.rangeOfMisspelledWord(in: w, range: NSRange(location: 0, length: n), startingAt: 0, wrap: false, language: lang).location != NSNotFound
-    }
-
     private func matchCase(_ s: String, like w: String) -> String {
         guard let f = w.first else { return s }
         if w.count > 1 && w == w.uppercased() && w != w.lowercased() { return s.uppercased() }
@@ -423,13 +497,12 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             && kbLayer == .letters
     }
 
+    /// Contractions are instant; spelling fixes come from the background check made while you typed the word,
+    /// so pressing space never waits on the spell checker.
     private func correction(for w: String) -> String? {
         guard autocorrectAllowed, !w.isEmpty else { return nil }
         if let c = Self.contractions[w.lowercased()] { return c.isEmpty ? nil : matchCase(c, like: w == "i" ? "I" : w) }
-        guard w.count >= 4, misspelled(w),
-              let g = checker.guesses(forWordRange: NSRange(location: 0, length: (w as NSString).length), in: w, language: lang)?.first,
-              editDistance(w.lowercased(), g.lowercased()) == 1, g.lowercased().first == w.lowercased().first else { return nil }
-        return matchCase(g, like: w)
+        return fixCache.word == w ? fixCache.fix : nil
     }
 
     private func autocorrectWord() {
@@ -441,26 +514,51 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }
 
     private var barItems: [String] = []
+    private var fixCache: (word: String, fix: String?) = ("", nil)
+    private var suggGen = 0
+    private var suggWork: DispatchWorkItem?
+    private let suggQueue = DispatchQueue(label: "notes.keyboard.suggest", qos: .userInitiated)
 
     private func updateSuggestions() {
-        guard kb.sugg, entry == .none, mode == .keys else { return }
-        let w = currentWord()
+        let showBar = kb.sugg && entry == .none && mode == .keys
+        let w = (entry == .none && mode == .keys) ? currentWord() : ""
+        suggGen += 1
+        let gen = suggGen
+        suggWork?.cancel()
         if w.isEmpty {
-            barItems = shift == .on && kbLayer == .letters ? ["I", "The", "I'm"] : ["", "", ""]
-            bar.set(barItems, literal: false, highlight: nil)
+            if showBar {
+                barItems = shift == .on && kbLayer == .letters ? ["I", "The", "I'm"] : ["", "", ""]
+                bar.set(barItems, literal: false, highlight: nil)
+            }
             return
         }
-        let range = NSRange(location: 0, length: (w as NSString).length)
-        var cands: [String] = []
-        let fix = correction(for: w)
-        if let fix { cands.append(fix) }
-        if misspelled(w) { cands += checker.guesses(forWordRange: range, in: w, language: lang) ?? [] }
-        cands += (checker.completions(forPartialWordRange: range, in: w, language: lang) ?? []).prefix(6)
-        var seen = Set<String>([w.lowercased()])
-        let unique = cands.map { matchCase($0, like: w) }.filter { seen.insert($0.lowercased()).inserted }
-        barItems = [w] + Array(unique.prefix(2))
-        while barItems.count < 3 { barItems.append("") }
-        bar.set(barItems, literal: true, highlight: fix != nil && fix != w ? 1 : nil)
+        let allowFix = autocorrectAllowed && Self.contractions[w.lowercased()] == nil
+        let lang = self.lang, ck = checker
+        let work = DispatchWorkItem { [weak self] in
+            let range = NSRange(location: 0, length: (w as NSString).length)
+            let miss = ck.rangeOfMisspelledWord(in: w, range: range, startingAt: 0, wrap: false, language: lang).location != NSNotFound
+            let guesses = miss ? (ck.guesses(forWordRange: range, in: w, language: lang) ?? []) : []
+            let completions = showBar ? Array((ck.completions(forPartialWordRange: range, in: w, language: lang) ?? []).prefix(6)) : []
+            var fix: String? = nil
+            if allowFix, w.count >= 4, miss, let g = guesses.first,
+               editDistance(w.lowercased(), g.lowercased()) == 1, g.lowercased().first == w.lowercased().first { fix = g }
+            DispatchQueue.main.async {
+                guard let self, gen == self.suggGen else { return }
+                self.fixCache = (w, fix.map { self.matchCase($0, like: w) })
+                guard showBar else { return }
+                var cands: [String] = []
+                if let f = self.correction(for: w) { cands.append(f) }
+                cands += guesses + completions
+                var seen = Set<String>([w.lowercased()])
+                let unique = cands.map { self.matchCase($0, like: w) }.filter { seen.insert($0.lowercased()).inserted }
+                self.barItems = [w] + Array(unique.prefix(2))
+                while self.barItems.count < 3 { self.barItems.append("") }
+                let f = self.correction(for: w)
+                self.bar.set(self.barItems, literal: true, highlight: f != nil && f != w ? 1 : nil)
+            }
+        }
+        suggWork = work
+        suggQueue.asyncAfter(deadline: .now() + 0.03, execute: work)
     }
 
     private func pickSuggestion(_ i: Int) {
@@ -519,8 +617,8 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     func clipDelete(_ c: SharedClip) {
         clips.removeAll { $0.id == c.id }
-        SharedStore.write(clips, "clips.json")
-        SharedStore.addOp(["op": "clipDel", "id": c.id])
+        saveClips()
+        if groupOK { SharedStore.addOp(["op": "clipDel", "id": c.id]) }
         clipPanel.clips = clips
         showToast("Deleted “\(c.title)”")
     }
@@ -550,8 +648,8 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         }
         let c = SharedClip(id: "k" + UUID().uuidString.prefix(12), title: title, text: pendingClip)
         clips.append(c)
-        SharedStore.write(clips, "clips.json")
-        SharedStore.addOp(["op": "clipAdd", "clip": ["id": c.id, "title": c.title, "text": c.text]])
+        saveClips()
+        if groupOK { SharedStore.addOp(["op": "clipAdd", "clip": ["id": c.id, "title": c.title, "text": c.text]]) }
         clipPanel.clips = clips
         endEntry()
         showToast("Saved “\(title)”")

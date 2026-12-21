@@ -17,6 +17,9 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
     var accent = UIColor.systemBlue { didSet { grid.reloadData() } }
     var clips: [SharedClip] = [] { didSet { grid.reloadData(); updateEmpty() } }
     var fullAccess = true { didSet { updateEmpty() } }
+    /// false when the signing certificate removed the shared App Group: items then live in the keyboard only
+    var linked = true { didSet { updateEmpty() } }
+    private let banner = UILabel()
 
     private let header = UILabel()
     private let newBtn = UIButton(type: .system)
@@ -53,6 +56,11 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
         grid.addGestureRecognizer(lp)
         addSubview(grid)
 
+        banner.font = .systemFont(ofSize: 12)
+        banner.textAlignment = .center
+        banner.text = "Not linked to the Notes app · items are saved in this keyboard"
+        addSubview(banner)
+
         empty.numberOfLines = 0
         empty.textAlignment = .center
         empty.font = .systemFont(ofSize: 14)
@@ -85,6 +93,7 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
         header.textColor = palette.text
         newBtn.tintColor = palette.blue
         empty.textColor = palette.sub
+        banner.textColor = palette.sub
         abc.setTitleColor(palette.text, for: .normal)
         del.tintColor = palette.text
         menu.backgroundColor = palette.popup
@@ -93,10 +102,14 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
 
     private func updateEmpty() {
         if !fullAccess {
-            empty.text = "Turn on Allow Full Access for the Notes keyboard to use your paste items.\nSettings › Notes › Keyboards"
+            empty.text = "Allow Full Access is off for this keyboard, so it can't see your paste items.\n\nSettings › General › Keyboard › Keyboards › Notes › Allow Full Access\n(if it's already on, turn it off and on again)"
         } else if clips.isEmpty {
-            empty.text = "No paste items yet.\nCopy some text and tap ＋ New, or add them in the Notes app under Settings › Paste items."
+            empty.text = linked
+                ? "No paste items yet.\nCopy some text and tap ＋ New, or add them in the Notes app under Settings › Paste items."
+                : "No paste items yet.\nCopy some text and tap ＋ New."
         } else { empty.text = nil }
+        banner.isHidden = !fullAccess || linked
+        setNeedsLayout()
         empty.isHidden = empty.text == nil
         newBtn.isHidden = !fullAccess
     }
@@ -112,7 +125,9 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
         bar.frame = CGRect(x: 0, y: h - barH, width: w, height: barH)
         abc.frame = CGRect(x: side, y: 4, width: 50, height: 36)
         del.frame = CGRect(x: w - side - 50, y: 4, width: 50, height: 36)
-        grid.frame = CGRect(x: 0, y: 44, width: w, height: h - 44 - barH)
+        banner.frame = CGRect(x: side, y: 38, width: w - 2 * side, height: 16)
+        let gy: CGFloat = banner.isHidden ? 44 : 58
+        grid.frame = CGRect(x: 0, y: gy, width: w, height: h - gy - barH)
         layout.sectionInset = UIEdgeInsets(top: 2, left: side, bottom: 8, right: side)
         empty.frame = grid.frame.insetBy(dx: 28, dy: 8)
         menuBack.frame = bounds

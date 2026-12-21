@@ -323,6 +323,7 @@ final class SkinPicker: UIView {
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.35
         layer.shadowRadius = 6
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: 14).cgPath
         hl.backgroundColor = p.blue
         hl.layer.cornerRadius = 9
         hl.isHidden = true

@@ -76,6 +76,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     /// Hands the page anything done outside it (notification buttons, widgets, Siri, the keyboard) and any link to open.
     @objc func deliverPending() {
         guard isReady, UIApplication.shared.applicationState != .background else { return }
+        reportKeyboard()
         let ops = SharedStore.takeOps()
         let route = AppRouter.shared.takeRoute()
         if ops.isEmpty && route == nil { return }
@@ -89,6 +90,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func send(_ msg: [String: Any], done: ((Bool) -> Void)? = nil) {
         guard let d = try? JSONSerialization.data(withJSONObject: msg), let json = String(data: d, encoding: .utf8) else { done?(false); return }
         webView.evaluateJavaScript("window.NB&&NB.recv(\(json));true") { r, err in done?(err == nil && (r as? Bool) == true) }
+    }
+
+    /// Tells Settings › Keyboard whether the Notes keyboard is added, has Full Access and can see the shared data
+    private func reportKeyboard() {
+        let me = Bundle.main.bundleIdentifier ?? "com.verbies.notes"
+        let enabled = (UserDefaults.standard.array(forKey: "AppleKeyboards") as? [String])?
+            .contains { $0.hasPrefix(me + ".") } ?? false
+        var st: [String: Any] = ["group": SharedStore.container != nil, "enabled": enabled]
+        if let u = SharedStore.url("kbstatus.json"), let d = try? Data(contentsOf: u),
+           let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+            st["seen"] = o["at"]; st["full"] = o["fullAccess"]
+        }
+        send(["kb": st])
     }
 
     private func reportPermission() {

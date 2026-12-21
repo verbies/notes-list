@@ -65,8 +65,8 @@ struct KBMetrics {
     let width: CGFloat
     let gap: CGFloat
     let kw: CGFloat
-    let keyH: CGFloat
-    let gapV: CGFloat
+    var keyH: CGFloat
+    var gapV: CGFloat
     let margin: CGFloat
     let radius: CGFloat = 8.5
 
@@ -90,6 +90,16 @@ struct KBMetrics {
             kw = min(37, (width - 13.4 - 9 * 6) / 10)
         }
         margin = (width - 10 * kw - 9 * gap) / 2
+    }
+
+    /// Shrinks key height and row gaps (never below 75%) so four rows fit in `avail` points
+    func fitted(rows avail: CGFloat) -> KBMetrics {
+        guard avail < rowsHeight else { return self }
+        var m = self
+        let f = max(0.75, avail / rowsHeight)
+        m.keyH = (keyH * f).rounded(.down)
+        m.gapV = max(4, ((avail - 4 * m.keyH) / 3).rounded(.down))
+        return m
     }
 
     func height(bar: Bool) -> CGFloat {

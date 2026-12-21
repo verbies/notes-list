@@ -21,15 +21,25 @@ final class KeyCapView: UIView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    private var signature = ""
+    private static var images: [String: UIImage] = [:]
+
     func configure(kind: KeyKind, title: String?, symbol: String?, symbolPoint: CGFloat = 20, symbolWeight: UIImage.SymbolWeight = .regular,
                    font: UIFont, palette p: KBPalette, pressed: Bool, blue: Bool = false, dimmed: Bool = false) {
+        // Skip all work when nothing about this key changed (most keys, most keystrokes)
+        let sig = "\(title ?? "")|\(symbol ?? "")|\(symbolPoint)|\(font.pointSize)|\(pressed)|\(blue)|\(dimmed)|\(p.dark)|\(labelOffsetY)"
+        if sig == signature { return }
+        signature = sig
         self.kind = kind
         label.text = title
         label.font = font
         label.isHidden = title == nil
         if let symbol {
-            let cfg = UIImage.SymbolConfiguration(pointSize: symbolPoint, weight: symbolWeight)
-            icon.image = UIImage(systemName: symbol, withConfiguration: cfg)
+            let key = "\(symbol)|\(symbolPoint)|\(symbolWeight.rawValue)"
+            if Self.images[key] == nil {
+                Self.images[key] = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: symbolPoint, weight: symbolWeight))
+            }
+            icon.image = Self.images[key]
             icon.isHidden = false
         } else { icon.isHidden = true }
         let fg = blue ? UIColor.white : p.text
@@ -107,6 +117,7 @@ final class KeyPopupView: UIView {
         path.close()
 
         shape.path = path.cgPath
+        shape.shadowPath = path.cgPath          // without this, every popup is rendered offscreen
         shape.fillColor = p.popup.cgColor
         shape.shadowOpacity = p.dark ? 0.35 : 0.22
         label.text = text
@@ -142,6 +153,7 @@ final class AccentPickerView: UIView {
         layer.shadowOpacity = p.dark ? 0.35 : 0.22
         layer.shadowRadius = 5
         layer.shadowOffset = CGSize(width: 0, height: 1)
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: 10).cgPath
         highlight.backgroundColor = p.blue
         highlight.layer.cornerRadius = 7
         highlight.layer.cornerCurve = .continuous

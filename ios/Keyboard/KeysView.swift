@@ -27,6 +27,8 @@ final class KeysView: UIView {
     var showGlobe = false
     var entry = false
     var top: CGFloat = KBMetrics.topNoBar
+    /// Fitted to the height iOS gives the keyboard (set by the controller before reload)
+    var fit: KBMetrics?
     var returnTitle: String? = nil       // nil → return arrow
     var returnBlue = false
     var returnDimmed = false
@@ -63,7 +65,7 @@ final class KeysView: UIView {
     // MARK: Layout
 
     func reload() {
-        metrics = KBMetrics(width: bounds.width)
+        metrics = fit ?? KBMetrics(width: bounds.width)
         keys = KeyboardLayout.keys(m: metrics, layer: layer_, top: top, globe: showGlobe, entry: entry)
         while caps.count < keys.count { let c = KeyCapView(); insertSubview(c, at: 0); caps.append(c) }
         for (i, c) in caps.enumerated() {
@@ -81,7 +83,7 @@ final class KeysView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if metrics.width != bounds.width || keys.isEmpty { reload() }
+        if keys.isEmpty { reload() }
     }
 
     private var upper: Bool { shift != .off }

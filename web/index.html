@@ -401,6 +401,11 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .kbpv.outline .kbb{background:transparent;border:1px solid rgba(255,255,255,.28)}
 .kbpv.accent .kbb{background:color-mix(in srgb,var(--ac) 24%,transparent);color:var(--ac)}
 .kbpv.accent .kbb small{color:color-mix(in srgb,var(--ac) 70%,transparent)}
+.kbst-ok{color:#30d158!important}.kbst-warn{color:#f0b25a!important}
+.cll .cladd{color:var(--ac);font-weight:500}.cll .cladd i{font-size:20px}
+.kbpv .kbb{cursor:pointer;-webkit-tap-highlight-color:transparent}.kbpv .kbb:active{filter:brightness(1.25)}
+.kbpv .kbh button{color:#0a84ff;font-size:14px;padding:4px 0 4px 10px}
+.kbpv .kbe{color:rgba(255,255,255,.5);font-size:13px;text-align:center;padding:6px 10px 12px}
 .kbpv .kbb.add{background:transparent;border:1px dashed rgba(255,255,255,.25);color:rgba(255,255,255,.6);align-items:center}
 @media (prefers-reduced-motion:reduce){.ln *{transition:none!important;animation:none!important}}
 </style>
@@ -496,7 +501,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 </div>
 <div id="natS" hidden>
 <div class="sh"><span>Keyboard</span></div>
-<div class="grp"><button class="row" id="kbSetup"><i class="ti ti-keyboard"></i><span class="rt"><span>Set up the Notes keyboard</span><small>Keyboards › turn on Notes and Allow Full Access</small></span><i class="ti ti-chevron-right"></i></button></div>
+<div class="grp"><button class="row" id="kbSetup"><i class="ti ti-keyboard"></i><span class="rt"><span>Set up the Notes keyboard</span><small id="kbSt">Keyboards › turn on Notes and Allow Full Access</small></span><i class="ti ti-chevron-right"></i></button></div>
 <div class="sh"><span>Paste items</span><button class="lnk b" id="clAdd">Add</button></div>
 <div class="grp cll" id="clList"></div>
 <div class="sh"><span>Paste grid</span></div>
@@ -1354,16 +1359,22 @@ else if(r==='notepad'){setTab(2);setTimeout(()=>pad.focus(),120)}
 else if(r.startsWith('item/')){const i=find(+r.slice(5));if(!WIDE)setTab(0);if(i)setTimeout(()=>openEdit(i.id),60)}
 else if(r==='keyboard'){setTab(3);setTimeout(()=>{const k=q('#natS');if(k)k.scrollIntoView({block:'start'})},80)}
 else if(r==='list'){if(!WIDE)setTab(0)}}
-window.NB={recv(m){if(!m)return;if(Array.isArray(m.ops)&&m.ops.length)applyOps(m.ops);if(m.open)route(m.open);if(m.perm)q('#nNote').textContent=m.perm}};
+window.NB={recv(m){if(!m)return;if(Array.isArray(m.ops)&&m.ops.length)applyOps(m.ops);if(m.open)route(m.open);if(m.perm)q('#nNote').textContent=m.perm;if(m.kb)kbStatus(m.kb)}};
+function kbStatus(k){const el=q('#kbSt');if(!el)return;let t,c='';
+if(!k.group){t='Your signing certificate removed the shared App Group, so the keyboard can\'t see items added here. Items you add from the keyboard still work there.';c='kbst-warn'}
+else if(!k.enabled){t='Not added yet · Keyboards › Add New Keyboard › Notes, then Allow Full Access';c='kbst-warn'}
+else if(!k.seen){t='Added · now turn on Allow Full Access and open the keyboard once';c='kbst-warn'}
+else{t='Connected · Full Access is on';c='kbst-ok'}
+el.textContent=t;el.className=c}
 /* Paste items for the keyboard */
 let CL=null;
 function renderClips(){const L=q('#clList');if(!L)return;
-L.innerHTML=S.clips.length?S.clips.map(c=>{const first=(c.text||'').split('\n').find(x=>x.trim())||'';return`<button class="row" data-id="${esc(String(c.id))}"><span class="rt"><span>${esc(c.title||'Untitled')}</span><small>${esc(first)}</small></span><i class="ti ti-chevron-right"></i></button>`}).join(''):'<div class="row"><span class="rt"><span style="color:var(--tx2)">No paste items yet</span><small>Add text you paste often, like your address. It shows up under the clipboard key.</small></span></div>';
-const st=S.set,cols=+st.kbCols||2,hgt={s:38,m:50,l:66}[st.kbSize]||50,pv=q('#kbpv');pv.className='kbpv '+st.kbStyle;
-const ex=S.clips.length?S.clips.slice(0,cols*2-1):[{title:'Address',text:'221B Baker Street'},{title:'Email',text:'me@example.com'},{title:'Bio',text:'Designer in Brooklyn'}];
-pv.innerHTML=`<div class="kbh">Paste<span>＋ New</span></div><div class="kbg" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">`+ex.map(c=>{const first=(c.text||'').split('\n').find(x=>x.trim())||'';return`<div class="kbb" style="height:${hgt+(st.kbPrev&&st.kbSize!=='s'?14:0)}px"><b>${esc(c.title||'Untitled')}</b>${st.kbPrev&&st.kbSize!=='s'?`<small>${esc(first)}</small>`:''}</div>`}).join('')+`<div class="kbb add" style="height:${hgt+(st.kbPrev&&st.kbSize!=='s'?14:0)}px"><b>＋</b></div></div>`}
+L.innerHTML=S.clips.map(c=>{const first=(c.text||'').split('\n').find(x=>x.trim())||'';return`<button class="row" data-id="${esc(String(c.id))}"><span class="rt"><span>${esc(c.title||'Untitled')}</span><small>${esc(first)}</small></span><i class="ti ti-chevron-right"></i></button>`}).join('')+'<button class="row cladd" data-new="1"><i class="ti ti-circle-plus"></i><span class="rt"><span>Add paste item</span>'+(S.clips.length?'':'<small>Text you paste often, like your address. It shows up under the clipboard key.</small>')+'</span></button>';
+const st=S.set,cols=+st.kbCols||2,hgt=({s:38,m:50,l:66}[st.kbSize]||50)+(st.kbPrev&&st.kbSize!=='s'?14:0),pv=q('#kbpv');pv.className='kbpv '+st.kbStyle;
+const bub=c=>{const first=(c.text||'').split('\n').find(x=>x.trim())||'';return`<div class="kbb" role="button" data-id="${esc(String(c.id))}" style="height:${hgt}px"><b>${esc(c.title||'Untitled')}</b>${st.kbPrev&&st.kbSize!=='s'?`<small>${esc(first)}</small>`:''}</div>`};
+pv.innerHTML=`<div class="kbh">Paste<button data-new="1">＋ New</button></div>`+(S.clips.length?'':'<div class="kbe">Your paste items show here, the way the keyboard lays them out.</div>')+`<div class="kbg" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">`+S.clips.map(bub).join('')+`<div class="kbb add" role="button" data-new="1" style="height:${hgt}px"><b>＋</b></div></div>`}
 function openClip(id){CL=id==null?null:S.clips.find(c=>String(c.id)===String(id))||null;q('#clT').textContent=CL?'Edit paste item':'New paste item';q('#clTi').value=CL?CL.title:'';q('#clTx').value=CL?CL.text:'';q('#clE').hidden=true;q('#clDel').hidden=!CL;q('#clTop').hidden=!CL||S.clips[0]===CL;openSheet('#cls');if(!CL)setTimeout(()=>q('#clTi').focus(),300)}
-q('#clList').addEventListener('click',e=>{const r=e.target.closest('[data-id]');if(r)openClip(r.dataset.id)});
+['#clList','#kbpv'].forEach(sel=>q(sel).addEventListener('click',e=>{const r=e.target.closest('[data-id],[data-new]');if(!r)return;if(r.dataset.new)openClip(null);else openClip(r.dataset.id)}));
 q('#clAdd').onclick=()=>openClip(null);q('#clX').onclick=closeSheet;
 q('#clTi').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q('#clTx').focus()}});
 q('#clGo').onclick=()=>{const t=q('#clTi').value.trim(),x=q('#clTx').value,E=q('#clE');
