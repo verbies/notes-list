@@ -69,6 +69,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 url = URL(string: UIApplication.openNotificationSettingsURLString)
             }
             if let url { UIApplication.shared.open(url) }
+        case "labels", "deleteLabel", "moveLabel", "pickLabel", "shareLabels":
+            handleLabelMessage(type, body)
         default: break
         }
     }
@@ -87,7 +89,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     func deliver(route: String) { send(["open": route]) }
 
-    private func send(_ msg: [String: Any], done: ((Bool) -> Void)? = nil) {
+    func send(_ msg: [String: Any], done: ((Bool) -> Void)? = nil) {
         guard let d = try? JSONSerialization.data(withJSONObject: msg), let json = String(data: d, encoding: .utf8) else { done?(false); return }
         webView.evaluateJavaScript("window.NB&&NB.recv(\(json));true") { r, err in done?(err == nil && (r as? Bool) == true) }
     }

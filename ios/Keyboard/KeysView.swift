@@ -34,6 +34,9 @@ final class KeysView: UIView {
     var entry = false
     var top: CGFloat = KBMetrics.topNoBar
     var fit: KBMetrics?
+    /// iOS insets third-party keyboards a few points from the screen edges; keys are laid out
+    /// for the full screen width and shifted back by this much, so each lands where Apple's does
+    var xShift: CGFloat = 0
     var returnTitle: String? = nil
     var returnBlue = false
     var returnDimmed = false
@@ -78,6 +81,7 @@ final class KeysView: UIView {
     func reload() {
         metrics = fit ?? KBMetrics(width: bounds.width)
         keys = KeyboardLayout.keys(m: metrics, layer: layer_, top: top, entry: entry)
+        if xShift != 0 { for i in keys.indices { keys[i].frame.origin.x += xShift } }
         while caps.count < keys.count { let c = KeyCapView(); insertSubview(c, at: 0); caps.append(c) }
         for (i, c) in caps.enumerated() {
             if i < keys.count { c.isHidden = false; c.frame = keys[i].frame; paint(i, pressed: false) }

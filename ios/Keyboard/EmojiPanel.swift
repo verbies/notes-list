@@ -8,7 +8,7 @@ final class EmojiData {
 
     static let shared = EmojiData()
     private(set) var cats: [Cat] = []
-    private let icons = ["face.smiling", "teddybear", "fork.knife", "soccerball", "car", "lightbulb", "number", "flag"]
+    private let icons = ["face.smiling", "dog", "carrot", "soccerball", "car", "lightbulb", "heart", "flag"]
 
     private init() {
         guard let url = Bundle.main.url(forResource: "emoji", withExtension: "json"),
@@ -98,10 +98,12 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
     private var current = 0
     private var picker: SkinPicker?
     private var rows = 4
+    /// How far iOS insets our view from the screen edge; positions below are measured in screen points
+    var insetX: CGFloat = 0 { didSet { if insetX != oldValue { setNeedsLayout() } } }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        search.layer.cornerRadius = 18
+        search.layer.cornerRadius = 20
         search.layer.cornerCurve = .continuous
         search.contentHorizontalAlignment = .left
         var sc = UIButton.Configuration.plain()
@@ -132,13 +134,16 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
 
         addSubview(bar)
         abc.setTitle("ABC", for: .normal)
-        abc.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+        abc.titleLabel?.font = .systemFont(ofSize: 16, weight: .regular)
+        abc.layer.cornerRadius = 19
+        abc.layer.cornerCurve = .circular
+        del.layer.cornerRadius = 19
         abc.addTarget(self, action: #selector(tapABC), for: .touchUpInside)
         bar.addSubview(abc)
         let icons = ["clock"] + data.cats.map(\.icon)
         for (i, ic) in icons.enumerated() {
             let b = UIButton(type: .custom)
-            b.setImage(UIImage(systemName: ic, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium)), for: .normal)
+            b.setImage(UIImage(systemName: ic, withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .regular)), for: .normal)
             b.tag = i
             b.layer.cornerRadius = 14
             b.addTarget(self, action: #selector(tapCat(_:)), for: .touchUpInside)
@@ -163,7 +168,9 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
         search.configuration?.baseForegroundColor = p.sub
         title.textColor = p.sub
         abc.setTitleColor(p.text, for: .normal)
+        abc.backgroundColor = p.panelChip
         del.tintColor = p.text
+        del.backgroundColor = p.panelChip
         paintCats()
         grid.reloadData()
     }
@@ -172,31 +179,38 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
         for b in catButtons {
             let on = b.tag == current
             b.tintColor = on ? palette.text : palette.sub
-            b.backgroundColor = on ? palette.panelChip : .clear
+            b.backgroundColor = on ? palette.panelChip.withAlphaComponent(0.16) : .clear
         }
         title.text = (current == 0 ? "Frequently Used" : data.cats[current - 1].name).uppercased()
     }
 
+    /// Measured from the system emoji keyboard on iPhone Duo (screen points from the keyboard's top):
+    /// search 9–49, four rows of 53.7 pt starting at 51.5, columns every 53.5 pt from x 8.75,
+    /// bottom bar centred at 293 with ABC and delete in 38 pt pills.
     override func layoutSubviews() {
         super.layoutSubviews()
         let w = bounds.width, h = bounds.height
-        let side: CGFloat = w >= 700 ? 16 : 8
-        search.frame = CGRect(x: side, y: 8, width: w - 2 * side, height: 36)
-        title.frame = CGRect(x: side + 4, y: 50, width: w - 2 * side, height: 16)
-        let barH: CGFloat = 44
-        bar.frame = CGRect(x: 0, y: h - barH, width: w, height: barH)
-        let gy: CGFloat = 68
-        grid.frame = CGRect(x: 0, y: gy, width: w, height: h - barH - gy - 2)
-        rows = max(3, min(5, Int(grid.bounds.height / 38)))
-        layout.sectionInset = UIEdgeInsets(top: 0, left: side, bottom: 0, right: 12)
+        let fw = w + 2 * insetX
+        let sx = { (x: CGFloat) -> CGFloat in x - self.insetX }     // screen x → our x
+        search.frame = CGRect(x: sx(22), y: 9, width: fw - 44, height: 40)
+        title.isHidden = true
+        let barC = min(293, h - 20)
+        bar.frame = CGRect(x: 0, y: barC - 22, width: w, height: 44)
+        let gy: CGFloat = 51.5
+        let cellH = min(53.7, floor((barC - 26 - gy) / 4 * 10) / 10)
+        rows = 4
+        grid.frame = CGRect(x: 0, y: gy, width: w, height: cellH * 4)
+        layout.sectionInset = UIEdgeInsets(top: 0, left: sx(8.75), bottom: 0, right: 8)
         layout.invalidateLayout()
 
-        abc.frame = CGRect(x: side, y: 4, width: 50, height: 36)
-        del.frame = CGRect(x: w - side - 50, y: 4, width: 50, height: 36)
-        let x0 = abc.frame.maxX + 6, x1 = del.frame.minX - 6
-        let step = (x1 - x0) / CGFloat(catButtons.count)
+        abc.frame = CGRect(x: sx(20), y: 3, width: 58, height: 38)
+        del.frame = CGRect(x: sx(fw - 78), y: 3, width: 60, height: 38)
+        let x0 = 106.7, x1 = fw - 106.3
+        let step = (x1 - x0) / CGFloat(max(1, catButtons.count - 1))
         for (i, b) in catButtons.enumerated() {
-            b.frame = CGRect(x: x0 + CGFloat(i) * step + (step - 28) / 2, y: 8, width: 28, height: 28)
+            let cx = sx(x0 + CGFloat(i) * step)
+            b.frame = CGRect(x: cx - 15, y: 7, width: 30, height: 30)
+            b.layer.cornerRadius = 15
         }
     }
 
@@ -217,14 +231,14 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
     func collectionView(_ cv: UICollectionView, cellForItemAt ip: IndexPath) -> UICollectionViewCell {
         let c = cv.dequeueReusableCell(withReuseIdentifier: "e", for: ip) as! EmojiCell
         c.label.text = emoji(at: ip).shown
-        c.label.font = .systemFont(ofSize: grid.bounds.height / CGFloat(rows) * 0.8)
+        c.label.font = .systemFont(ofSize: min(33, grid.bounds.height / CGFloat(rows) * 0.62))
         c.pressColor = palette.panelChip
         return c
     }
 
     func collectionView(_ cv: UICollectionView, layout l: UICollectionViewLayout, sizeForItemAt ip: IndexPath) -> CGSize {
-        let h = floor(grid.bounds.height / CGFloat(rows))
-        return CGSize(width: h * 1.08, height: h)
+        let h = grid.bounds.height / CGFloat(rows)
+        return CGSize(width: 53.5 * h / 53.7, height: h)
     }
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt ip: IndexPath) {

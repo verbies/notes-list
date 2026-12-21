@@ -16,11 +16,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
 
         if let item = connectionOptions.shortcutItem { AppRouter.shared.open(item.type) }
-        if let url = connectionOptions.urlContexts.first?.url, let r = AppRouter.route(from: url) { AppRouter.shared.open(r) }
+        if let url = connectionOptions.urlContexts.first?.url {
+            if !WebViewController.receive(url), let r = AppRouter.route(from: url) { AppRouter.shared.open(r) }
+        }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        if let url = URLContexts.first?.url, let r = AppRouter.route(from: url) { AppRouter.shared.open(r) }
+        for ctx in URLContexts {
+            let url = ctx.url
+            if !WebViewController.receive(url), let r = AppRouter.route(from: url) { AppRouter.shared.open(r) }
+        }
     }
 
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,

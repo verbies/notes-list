@@ -126,7 +126,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         super.viewDidLayoutSubviews()
         let h = desiredHeight()
         if abs((heightC?.constant ?? 0) - h) > 0.5 { heightC?.constant = h }
-        let sig = "\(view.bounds.size)|\(view.safeAreaInsets.bottom)|\(mode)|\(entry)|\(kbLayer)|\(kb.sugg)|\(needsInputModeSwitchKey)|\(paletteGen)"
+        let sig = "\(view.bounds.size)|\(hostInset)|\(mode)|\(entry)|\(kbLayer)|\(kb.sugg)|\(needsInputModeSwitchKey)|\(paletteGen)"
         if sig != layoutSig { layoutSig = sig; layoutPanels() }
     }
     private var layoutSig = ""
@@ -199,15 +199,29 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     private var width: CGFloat {
         let w = view.bounds.width
-        return w > 100 ? w : (view.window?.windowScene?.screen.bounds.width ?? 390)
+        return w > 100 ? w : (view.window?.windowScene?.screen.bounds.width ?? 390) - 14
     }
 
     /// Space below the bottom row. Where iOS draws no switcher strip under the keyboard (iPhone Duo, iPad),
     /// the system keyboard leaves 39 pt above the home indicator; we leave the same.
-    private var reserve: CGFloat {
-        let safe = view.safeAreaInsets.bottom
-        return needsInputModeSwitchKey ? max(39, safe) : max(4, safe)
+    /// (iOS already keeps a 32 pt strip under third-party keyboards on iPhone Duo; adding the full 39 pt
+    /// on top of it lifted every key 32 pt. Apple's bottom row sits 39 pt up: 32 from iOS + 7 from us.)
+    private var reserve: CGFloat { needsInputModeSwitchKey ? 7 : 4 }
+
+    /// How far iOS insets our view from the screen's left edge (7 pt each side on iPhone Duo)
+    private var hostInset: CGFloat {
+        let w = view.bounds.width
+        guard w > 100 else { return 0 }
+        if let win = view.window, win.bounds.width > w + 1 {
+            return max(0, min(24, view.convert(view.bounds, to: win).minX))
+        }
+        let sw = view.window?.windowScene?.screen.bounds.width ?? w
+        return sw > w + 1 ? max(0, min(24, (sw - w) / 2)) : 0
     }
+    private var fullWidth: CGFloat { width + 2 * hostInset }
+
+    /// The system emoji keyboard is 42 pt taller than the letters
+    static let emojiContent: CGFloat = 305
 
     private func entryHeight(_ e: Entry) -> CGFloat {
         switch e {
@@ -219,10 +233,11 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }
 
     private func desiredHeight() -> CGFloat {
-        let m = KBMetrics(width: width)
+        let m = KBMetrics(width: fullWidth)
         let content: CGFloat
         if entry != .none { content = entryHeight(entry) + m.content(bar: false) }
         else if mode == .keys { content = m.content(bar: kb.sugg) }
+        else if mode == .emoji { content = Self.emojiContent }
         else { content = m.content(bar: true) }
         return content + reserve
     }
@@ -240,7 +255,12 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         settingsPanel.isHidden = !(mode == .settings && entry == .none)
         entryBar.isHidden = entry == .none
 
-        var m = KBMetrics(width: b.width)
+        let inset = hostInset
+        var m = KBMetrics(width: b.width + 2 * inset)
+        keysView.xShift = -inset
+        bar.fullW = b.width + 2 * inset
+        bar.insetX = inset
+        emojiPanel.insetX = inset
         if entry != .none {
             let eh = entryHeight(entry)
             entryBar.frame = CGRect(x: 0, y: 0, width: b.width, height: eh)

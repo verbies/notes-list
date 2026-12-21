@@ -26,6 +26,9 @@ final class SuggestionBar: UIView {
     private var dividers: [UIView] = []
     private let chip = UIView()
     private var hl: Int?
+    /// Screen width and how far our view starts from the screen edge, so dividers sit where Apple's do
+    var fullW: CGFloat = 0
+    var insetX: CGFloat = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -69,7 +72,8 @@ final class SuggestionBar: UIView {
         super.layoutSubviews()
         let w = bounds.width, h = bounds.height
         // Measured: dividers at 34.1% and 65.7% of the width, 24 pt tall, centred 23 pt from the top
-        let xs = [0, (w * 0.3412).rounded(), (w * 0.6567).rounded(), w]
+        let fw = fullW > w ? fullW : w
+        let xs = [0, (fw * 0.3412 - insetX).rounded(), (fw * 0.6567 - insetX).rounded(), w]
         for (i, b) in buttons.enumerated() { b.frame = CGRect(x: xs[i] + 4, y: 0, width: xs[i + 1] - xs[i] - 8, height: h) }
         for (i, d) in dividers.enumerated() { d.frame = CGRect(x: xs[i + 1], y: 11, width: 1, height: 24) }
         if let hl { chip.frame = CGRect(x: xs[hl] + 6, y: 5, width: xs[hl + 1] - xs[hl] - 12, height: h - 10) }
