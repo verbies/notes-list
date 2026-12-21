@@ -6,12 +6,15 @@ final class KeyboardInputView: UIInputView, UIInputViewAudioFeedback {
 }
 
 final class KeyboardViewController: UIInputViewController, KeysViewDelegate, EmojiPanelDelegate, ClipPanelDelegate {
-    enum Mode { case keys, emoji, clips }
-    enum Entry { case none, search, clipTitle }
+    enum Mode { case keys, emoji, clips, settings }
+    enum Entry { case none, search, clipTitle, clipText }
+    enum ClipFlow { case fromClipboard, typed, rename, editText }
 
+    private let bgView = UIView()
     private let keysView = KeysView()
     private let emojiPanel = EmojiPanel()
     private let clipPanel = ClipPanel()
+    private let settingsPanel = SettingsPanel()
     private let bar = SuggestionBar()
     private let entryBar = EntryBar()
     private let toast = UILabel()
@@ -21,6 +24,9 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     private var entry: Entry = .none
     private var entryBack: Mode = .keys
     private var entryText = ""
+    private var clipFlow: ClipFlow = .fromClipboard
+    private var clipEditing: SharedClip?
+    private var pendingTitle = ""
     private var pendingClip = ""
 
     private var kbLayer: Layer = .letters
@@ -29,11 +35,12 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     private var lastSpace = Date.distantPast
     private var typedInNumbers = false
     private var lastCorrection: (from: String, to: String)?
-    private var kb = SharedKB()
+    private var prefs = KBPrefs.load()
+    private var kb: SharedKB { prefs.kb }
     private var clips: [SharedClip] = []
     private var palette = KBPalette.dark
-    private var paletteApplied = false
-    private let haptic = UIImpactFeedbackGenerator(style: .light)
+    private var paletteGen = 0
+    private var lastAppearance: Bool?
     private let checker = UITextChecker()
     private lazy var lang: String = {
         let l = UITextChecker.availableLanguages
@@ -41,25 +48,32 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }()
 
     override func loadView() {
-        let v = KeyboardInputView(frame: CGRect(x: 0, y: 0, width: 390, height: 260), inputViewStyle: .keyboard)
+        let v = KeyboardInputView(frame: CGRect(x: 0, y: 0, width: 390, height: 300), inputViewStyle: .keyboard)
         v.allowsSelfSizing = true
         view = v
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        bgView.isUserInteractionEnabled = false
+        bgView.layer.cornerRadius = 28
+        bgView.layer.cornerCurve = .continuous
+        view.addSubview(bgView)
         view.addSubview(bar)
         view.addSubview(entryBar)
         view.addSubview(keysView)
         view.addSubview(emojiPanel)
         view.addSubview(clipPanel)
+        view.addSubview(settingsPanel)
         keysView.delegate = self
         emojiPanel.delegate = self
         clipPanel.delegate = self
-        keysView.globeControl.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
         bar.onPick = { [weak self] i in self?.pickSuggestion(i) }
         entryBar.onCancel = { [weak self] in self?.endEntry() }
         entryBar.onPick = { [weak self] e in self?.insertEmoji(e) }
+        entryBar.onSave = { [weak self] in self?.saveEntry() }
+        settingsPanel.onBack = { [weak self] in self?.mode = .clips; self?.refreshAll() }
+        settingsPanel.onChange = { [weak self] p in self?.applyPrefs(p) }
 
         toast.font = .systemFont(ofSize: 14, weight: .medium)
         toast.textAlignment = .center
@@ -68,7 +82,6 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         toast.clipsToBounds = true
         toast.alpha = 0
         view.addSubview(toast)
-
     }
 
     /// Ask iOS for our height once the view is in its window (a constraint added earlier is ignored)
@@ -80,9 +93,19 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         heightC = h
     }
 
-    /// Touches near the screen edges (q, p, a, shift, delete, the bottom row) are normally held back
-    /// while iOS checks for a system swipe. Keyboards that feel instant turn that off.
+    /// Touches near the screen edges are normally held back while iOS checks for a system swipe
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        prefs = KBPrefs.load()
+        ensureHeightConstraint()
+        loadClips()
+        mode = .keys
+        entry = .none
+        kbLayer = (textDocumentProxy.keyboardType ?? .default) == .numbersAndPunctuation ? .numbers : .letters
+        refreshAll()
+    }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -99,22 +122,11 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         view.window?.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false; $0.delaysTouchesEnded = false }
     }
 
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        ensureHeightConstraint()
-        loadShared()
-        mode = .keys
-        entry = .none
-        kbLayer = (textDocumentProxy.keyboardType ?? .default) == .numbersAndPunctuation ? .numbers : .letters
-        haptic.prepare()
-        refreshAll()
-    }
-
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let h = desiredHeight()
         if abs((heightC?.constant ?? 0) - h) > 0.5 { heightC?.constant = h }
-        let sig = "\(view.bounds.size)|\(view.safeAreaInsets.bottom)|\(mode)|\(entry)|\(kbLayer)|\(kb.sugg)|\(needsInputModeSwitchKey)"
+        let sig = "\(view.bounds.size)|\(view.safeAreaInsets.bottom)|\(mode)|\(entry)|\(kbLayer)|\(kb.sugg)|\(needsInputModeSwitchKey)|\(paletteGen)"
         if sig != layoutSig { layoutSig = sig; layoutPanels() }
     }
     private var layoutSig = ""
@@ -142,31 +154,29 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         updateAppearance()
     }
 
-    // MARK: Shared data (needs Full Access to read the App Group)
+    // MARK: Paste items and settings, kept in the keyboard (shared with the app only when the certificate allows it)
 
-    /// The App Group is readable only with Full Access, and only if the signing certificate kept it
     private var groupOK: Bool { hasFullAccess && SharedStore.container != nil }
 
-    private func loadShared() {
+    private func loadClips() {
         clipPanel.fullAccess = hasFullAccess
-        clipPanel.linked = groupOK
-        guard hasFullAccess else { kb = SharedKB(); clips = []; clipPanel.clips = []; return }
-        if groupOK {
-            kb = SharedStore.read(SharedKB.self, "kb.json") ?? SharedKB()
-            clips = SharedStore.read([SharedClip].self, "clips.json") ?? []
-        } else {
-            // No shared container: keep paste items in the keyboard itself so they still work
-            kb = SharedKB()
-            clips = (UserDefaults.standard.data(forKey: "localClips")).flatMap { try? JSONDecoder().decode([SharedClip].self, from: $0) } ?? []
+        var local = (UserDefaults.standard.data(forKey: "localClips")).flatMap { try? JSONDecoder().decode([SharedClip].self, from: $0) } ?? []
+        if groupOK, let shared = SharedStore.read([SharedClip].self, "clips.json") {
+            // Items from the app, plus any made here that the app hasn't picked up yet
+            let ids = Set(shared.map(\.id))
+            local = shared + local.filter { !ids.contains($0.id) }
         }
-        if let look = SharedStore.read(SharedLook.self, "look.json"), let (r, g, b) = hexRGB(look.accent) {
-            clipPanel.accent = UIColor(red: r, green: g, blue: b, alpha: 1)
-        }
-        clipPanel.settings = kb
+        clips = local
         clipPanel.clips = clips
+        clipPanel.settings = kb
+        clipPanel.accent = palette.blue
     }
 
-    // MARK: Layout
+    private func saveClips() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(clips), forKey: "localClips")
+        if groupOK { SharedStore.write(clips, "clips.json") }
+        clipPanel.clips = clips
+    }
 
     /// Lets the Notes app show whether the keyboard is connected
     private func writeStatus() {
@@ -177,73 +187,86 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         }
     }
 
-    private func saveClips() {
-        if groupOK { SharedStore.write(clips, "clips.json") }
-        else { UserDefaults.standard.set(try? JSONEncoder().encode(clips), forKey: "localClips") }
+    private func applyPrefs(_ p: KBPrefs) {
+        prefs = p
+        lastAppearance = nil
+        updateAppearance()
+        clipPanel.settings = kb
+        refreshAll()
     }
+
+    // MARK: Layout
 
     private var width: CGFloat {
         let w = view.bounds.width
         return w > 100 ? w : (view.window?.windowScene?.screen.bounds.width ?? 390)
     }
 
-    /// The strip at the very bottom (home indicator) that iOS covers
-    private var safeBottom: CGFloat { view.safeAreaInsets.bottom }
+    /// Space below the bottom row. Where iOS draws no switcher strip under the keyboard (iPhone Duo, iPad),
+    /// the system keyboard leaves 39 pt above the home indicator; we leave the same.
+    private var reserve: CGFloat {
+        let safe = view.safeAreaInsets.bottom
+        return needsInputModeSwitchKey ? max(39, safe) : max(4, safe)
+    }
+
+    private func entryHeight(_ e: Entry) -> CGFloat {
+        switch e {
+        case .search: return EntryBar.searchHeight
+        case .clipTitle: return EntryBar.titleHeight
+        case .clipText: return EntryBar.textHeight
+        case .none: return 0
+        }
+    }
 
     private func desiredHeight() -> CGFloat {
         let m = KBMetrics(width: width)
         let content: CGFloat
-        switch entry {
-        case .search: content = EntryBar.searchHeight + m.height(bar: false)
-        case .clipTitle: content = EntryBar.titleHeight + m.height(bar: false)
-        case .none: content = mode == .keys ? m.height(bar: kb.sugg) : m.height(bar: true)
-        }
-        return content + safeBottom
+        if entry != .none { content = entryHeight(entry) + m.content(bar: false) }
+        else if mode == .keys { content = m.content(bar: kb.sugg) }
+        else { content = m.content(bar: true) }
+        return content + reserve
     }
 
-    /// Lays everything out inside the space iOS actually gave us (which can be less than we asked for):
-    /// the bottom row always sits just above the home indicator, keys shrink a little if needed,
-    /// and the suggestions bar is dropped before anything gets cut off.
+    /// Rows sit exactly where the system keyboard puts them (first row 50 pt from the top with the
+    /// suggestions bar). Only if iOS gives us less room than asked do keys get a little shorter.
     private func layoutPanels() {
         let b = view.bounds
-        let area = CGRect(x: 0, y: 0, width: b.width, height: max(0, b.height - safeBottom))
+        bgView.frame = b
+        let area = CGRect(x: 0, y: 0, width: b.width, height: max(0, b.height - reserve))
         let showKeys = mode == .keys || entry != .none
         keysView.isHidden = !showKeys
         emojiPanel.isHidden = !(mode == .emoji && entry == .none)
         clipPanel.isHidden = !(mode == .clips && entry == .none)
+        settingsPanel.isHidden = !(mode == .settings && entry == .none)
         entryBar.isHidden = entry == .none
 
         var m = KBMetrics(width: b.width)
-        let bottomPad = KBMetrics.bottomPad
         if entry != .none {
-            let eh = entry == .search ? EntryBar.searchHeight : EntryBar.titleHeight
+            let eh = entryHeight(entry)
             entryBar.frame = CGRect(x: 0, y: 0, width: b.width, height: eh)
-            let kh = max(0, area.height - eh)
-            keysView.frame = CGRect(x: 0, y: eh, width: b.width, height: kh)
-            m = m.fitted(rows: kh - KBMetrics.topNoBar - bottomPad)
-            keysView.top = kh - bottomPad - m.rowsHeight
+            keysView.frame = CGRect(x: 0, y: eh, width: b.width, height: max(0, b.height - eh))
+            m = m.fitted(rows: area.height - eh - KBMetrics.topNoBar)
+            keysView.top = KBMetrics.topNoBar
             bar.isHidden = true
         } else {
-            keysView.frame = area
-            let wantBar = kb.sugg && showKeys
-            let rowsRoom = area.height - bottomPad - (wantBar ? KBMetrics.topWithBar : KBMetrics.topNoBar)
-            let showBar = wantBar && rowsRoom >= m.rowsHeight * 0.85
-            m = m.fitted(rows: area.height - bottomPad - (showBar ? KBMetrics.topWithBar : KBMetrics.topNoBar))
-            keysView.top = area.height - bottomPad - m.rowsHeight
-            bar.isHidden = !showBar
-            bar.frame = CGRect(x: 0, y: max(0, keysView.top - KBMetrics.topWithBar), width: b.width, height: KBMetrics.barHeight)
+            keysView.frame = b
+            let top = kb.sugg ? KBMetrics.topWithBar : KBMetrics.topNoBar
+            m = m.fitted(rows: area.height - top)
+            keysView.top = top
+            bar.isHidden = !(showKeys && kb.sugg)
+            bar.frame = CGRect(x: 0, y: 0, width: b.width, height: KBMetrics.barHeight)
         }
         keysView.fit = m
         emojiPanel.frame = area
         clipPanel.frame = area
+        settingsPanel.frame = area
         keysView.entry = entry != .none
-        keysView.showGlobe = needsInputModeSwitchKey && entry == .none
         keysView.layer_ = kbLayer
         keysView.shift = shift
+        keysView.lowercaseKeys = prefs.theme.lowercase
         keysView.reload()
         view.bringSubviewToFront(keysView)
         view.bringSubviewToFront(toast)
-        toast.frame = CGRect(x: (b.width - 240) / 2, y: 6, width: 240, height: 30)
     }
 
     private func refreshAll() {
@@ -251,8 +274,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         autoCap()
         updateReturn()
         updateSuggestions()
-        let h = desiredHeight()
-        heightC?.constant = h
+        heightC?.constant = desiredHeight()
         layoutSig = ""
         view.setNeedsLayout()
         layoutPanels()
@@ -261,13 +283,19 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     private func updateAppearance() {
         let ap = textDocumentProxy.keyboardAppearance ?? .default
         let dark = ap == .dark || (ap != .light && traitCollection.userInterfaceStyle == .dark)
-        let p = dark ? KBPalette.dark : KBPalette.light
-        guard p.dark != palette.dark || !paletteApplied else { return }
-        paletteApplied = true
+        guard dark != lastAppearance else { return }
+        lastAppearance = dark
+        paletteGen += 1
+        var p = KBPalette.make(prefs.theme, systemDark: dark)
+        p.gen = paletteGen
         palette = p
+        bgView.backgroundColor = p.background ?? .clear
         keysView.palette = p
         emojiPanel.palette = p
         clipPanel.palette = p
+        clipPanel.accent = p.blue
+        settingsPanel.palette = p
+        settingsPanel.prefs = prefs
         bar.palette = p
         entryBar.palette = p
         toast.backgroundColor = p.popup
@@ -278,9 +306,16 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     // MARK: Keys
 
     func keysFeedback() {
-        UIDevice.current.playInputClick()
-        if kb.haptic && hasFullAccess { haptic.impactOccurred(intensity: 0.7); haptic.prepare() }
+        // Click after the touch is handled, so the sound never holds up the next key
+        if prefs.theme.sound { DispatchQueue.main.async { UIDevice.current.playInputClick() } }
     }
+
+    func keysPreviousChar() -> Character? {
+        guard entry == .none else { return entryText.last }
+        return textDocumentProxy.documentContextBeforeInput?.last
+    }
+
+    func keysGlobe() { advanceToNextInputMode() }
 
     func keysChar(_ s: String) {
         lastCorrection = nil
@@ -308,7 +343,6 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         let proxy = textDocumentProxy
         let before = proxy.documentContextBeforeInput ?? ""
         if count == 0, let c = lastCorrection, before.hasSuffix(c.to + " ") {
-            // Undo the last autocorrection, like the system keyboard
             for _ in 0..<(c.to.count + 1) { proxy.deleteBackward() }
             proxy.insertText(c.from)
             lastCorrection = nil
@@ -317,7 +351,6 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         }
         lastCorrection = nil
         if count > 12 {
-            // Held for a while: delete a word at a time
             var n = 0
             var chars = Array(before)
             while let l = chars.last, l.isWhitespace { chars.removeLast(); n += 1 }
@@ -353,7 +386,8 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     func keysReturn() {
         switch entry {
         case .search: endEntry(); return
-        case .clipTitle: saveNewClip(); return
+        case .clipTitle: titleDone(); return
+        case .clipText: entryText += "\n"; updateEntry(); return
         case .none: break
         }
         autocorrectWord()
@@ -392,7 +426,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     func keysClip() {
         guard entry == .none else { return }
-        loadShared()
+        loadClips()
         mode = .clips
         refreshAll()
     }
@@ -402,7 +436,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }
 
     func keysTrackpadActive(_ on: Bool) {
-        UIView.animate(withDuration: 0.18) { self.bar.alpha = on ? 0 : 1 }
+        UIView.animate(withDuration: 0.15) { self.bar.alpha = on ? 0 : 1 }
         if !on { afterEdit() }
     }
 
@@ -419,6 +453,10 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     private func autoCap() {
         if entry == .clipTitle { if entryText.isEmpty && shift != .locked { shift = .on }; return }
+        if entry == .clipText {
+            if shift != .locked { shift = (entryText.isEmpty || entryText.hasSuffix("\n") || entryText.hasSuffix(". ")) ? .on : .off }
+            return
+        }
         guard entry == .none, shift != .locked else { return }
         let proxy = textDocumentProxy
         let before = proxy.documentContextBeforeInput ?? ""
@@ -440,7 +478,9 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         case .search:
             keysView.returnTitle = "done"; keysView.returnBlue = false; keysView.returnDimmed = false
         case .clipTitle:
-            keysView.returnTitle = "save"; keysView.returnBlue = true; keysView.returnDimmed = false
+            keysView.returnTitle = clipFlow == .typed ? "next" : "save"; keysView.returnBlue = true; keysView.returnDimmed = false
+        case .clipText:
+            keysView.returnTitle = nil; keysView.returnBlue = false; keysView.returnDimmed = false
         case .none:
             let proxy = textDocumentProxy
             var t: String? = nil, blue = false
@@ -497,8 +537,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             && kbLayer == .letters
     }
 
-    /// Contractions are instant; spelling fixes come from the background check made while you typed the word,
-    /// so pressing space never waits on the spell checker.
+    /// Contractions are instant; spelling fixes come from the background check made while you typed the word
     private func correction(for w: String) -> String? {
         guard autocorrectAllowed, !w.isEmpty else { return nil }
         if let c = Self.contractions[w.lowercased()] { return c.isEmpty ? nil : matchCase(c, like: w == "i" ? "I" : w) }
@@ -592,22 +631,17 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     func panelFeedback() { keysFeedback() }
 
     func emojiSearch() {
-        entry = .search
-        entryBack = .emoji
-        entryText = ""
-        kbLayer = .letters
-        shift = .off
-        updateEntry()
-        refreshAll()
+        beginEntry(.search, back: .emoji, text: "")
     }
 
     // MARK: Paste items
 
     func clipUse(_ c: SharedClip, copy: Bool) {
-        if copy {
+        if copy && hasFullAccess {
             UIPasteboard.general.string = c.text
             showToast("Copied “\(c.title)”")
         } else {
+            if copy { showToast("Copying needs Allow Full Access, so it was typed") }
             // insertText keeps every line break and space exactly as saved
             textDocumentProxy.insertText(c.text)
             mode = .keys
@@ -619,43 +653,109 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         clips.removeAll { $0.id == c.id }
         saveClips()
         if groupOK { SharedStore.addOp(["op": "clipDel", "id": c.id]) }
-        clipPanel.clips = clips
         showToast("Deleted “\(c.title)”")
     }
 
-    func clipNew() {
-        guard hasFullAccess else { showToast("Turn on Allow Full Access first"); return }
+    func clipNewFromClipboard() {
         let s = UIPasteboard.general.string ?? ""
-        guard !s.isEmpty else { showToast("Copy some text first, then tap ＋ New"); return }
+        guard !s.isEmpty else { showToast("Nothing copied yet. Copy some text first"); return }
+        clipFlow = .fromClipboard
+        clipEditing = nil
         pendingClip = s
-        entry = .clipTitle
-        entryBack = .clips
-        entryText = ""
-        kbLayer = .letters
-        shift = .on
-        updateEntry()
+        beginEntry(.clipTitle, back: .clips, text: "")
+    }
+
+    func clipNewTyped() {
+        clipFlow = .typed
+        clipEditing = nil
+        pendingClip = ""
+        beginEntry(.clipTitle, back: .clips, text: "")
+    }
+
+    func clipRename(_ c: SharedClip) {
+        clipFlow = .rename
+        clipEditing = c
+        pendingClip = c.text
+        beginEntry(.clipTitle, back: .clips, text: c.title)
+    }
+
+    func clipEditText(_ c: SharedClip) {
+        clipFlow = .editText
+        clipEditing = c
+        pendingTitle = c.title
+        beginEntry(.clipText, back: .clips, text: c.text)
+    }
+
+    func clipMoveTop(_ c: SharedClip) {
+        guard let i = clips.firstIndex(where: { $0.id == c.id }) else { return }
+        clips.insert(clips.remove(at: i), at: 0)
+        saveClips()
+    }
+
+    func clipSettings() {
+        settingsPanel.palette = palette
+        settingsPanel.prefs = prefs
+        mode = .settings
         refreshAll()
     }
 
     func clipABC() { mode = .keys; refreshAll() }
     func clipBackspace(repeating: Bool) { textDocumentProxy.deleteBackward(); keysFeedback() }
 
-    private func saveNewClip() {
-        var title = entryText.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func titleDone() {
+        if clipFlow == .typed {
+            // Step two: type what it pastes (return makes a new line, Save finishes)
+            pendingTitle = entryText.trimmingCharacters(in: .whitespacesAndNewlines)
+            beginEntry(.clipText, back: .clips, text: "")
+        } else {
+            saveEntry()
+        }
+    }
+
+    private func saveEntry() {
+        switch (entry, clipFlow) {
+        case (.clipTitle, .rename):
+            guard let c = clipEditing, let i = clips.firstIndex(where: { $0.id == c.id }) else { break }
+            let t = entryText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { clips[i].title = t; saveClips(); showToast("Renamed") }
+        case (.clipText, .editText):
+            guard let c = clipEditing, let i = clips.firstIndex(where: { $0.id == c.id }) else { break }
+            if !entryText.isEmpty { clips[i].text = entryText; saveClips(); showToast("Saved “\(c.title)”") }
+        case (.clipText, .typed):
+            guard !entryText.isEmpty else { showToast("Type what it should paste first"); return }
+            addClip(title: pendingTitle, text: entryText)
+        case (.clipTitle, .fromClipboard):
+            addClip(title: entryText.trimmingCharacters(in: .whitespacesAndNewlines), text: pendingClip)
+        default: break
+        }
+        endEntry()
+    }
+
+    private func addClip(title raw: String, text: String) {
+        var title = raw
         if title.isEmpty {
-            title = pendingClip.split(whereSeparator: { $0.isWhitespace }).prefix(3).joined(separator: " ")
+            title = text.split(whereSeparator: { $0.isWhitespace }).prefix(3).joined(separator: " ")
             if title.count > 24 { title = String(title.prefix(24)) + "…" }
         }
-        let c = SharedClip(id: "k" + UUID().uuidString.prefix(12), title: title, text: pendingClip)
+        let c = SharedClip(id: "k" + UUID().uuidString.prefix(12), title: title, text: text)
         clips.append(c)
         saveClips()
         if groupOK { SharedStore.addOp(["op": "clipAdd", "clip": ["id": c.id, "title": c.title, "text": c.text]]) }
-        clipPanel.clips = clips
-        endEntry()
         showToast("Saved “\(title)”")
     }
 
-    // MARK: The keyboard's own text field (emoji search, naming a paste item)
+    // MARK: The keyboard's own text field
+
+    private func beginEntry(_ e: Entry, back: Mode, text: String) {
+        entry = e
+        entryBack = back
+        entryText = text
+        kbLayer = .letters
+        shift = .off
+        autoCap()
+        updateEntry()
+        refreshAll()
+    }
 
     private func updateEntry() {
         switch entry {
@@ -664,13 +764,22 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             entryBar.configure(icon: "magnifyingglass", text: entryText, placeholder: "Search Emoji", note: nil,
                                results: entryText.isEmpty ? EmojiMemory.recents : found)
         case .clipTitle:
-            let first = pendingClip.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? ""
-            let lines = pendingClip.components(separatedBy: "\n").count
-            entryBar.configure(icon: "tag", text: entryText, placeholder: "Name this paste",
-                               note: "Pastes: " + first + (lines > 1 ? "  · \(lines) lines" : ""), results: nil)
+            var note: String? = nil
+            if clipFlow == .fromClipboard || clipFlow == .rename {
+                let first = pendingClip.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? ""
+                let lines = pendingClip.components(separatedBy: "\n").count
+                note = "Pastes: " + first + (lines > 1 ? "  · \(lines) lines" : "")
+            } else { note = "Step 1 of 2 · then type what it pastes" }
+            entryBar.configure(icon: "tag", text: entryText, placeholder: clipFlow == .rename ? "New name" : "Name this paste", note: note, results: nil)
+        case .clipText:
+            entryBar.configure(icon: "text.alignleft", text: entryText, placeholder: "What it pastes",
+                               note: "Return adds a new line · \(pendingTitle.isEmpty ? "untitled" : pendingTitle)",
+                               results: nil, multiline: true, showSave: true)
         case .none: break
         }
+        autoCap()
         updateReturn()
+        keysView.shift = shift
         keysView.repaint()
     }
 
@@ -688,184 +797,6 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         toast.frame = CGRect(x: (view.bounds.width - w) / 2, y: 6, width: w, height: 30)
         view.bringSubviewToFront(toast)
         UIView.animate(withDuration: 0.15) { self.toast.alpha = 1 }
-        UIView.animate(withDuration: 0.25, delay: 1.4, options: []) { self.toast.alpha = 0 }
+        UIView.animate(withDuration: 0.25, delay: 1.6, options: []) { self.toast.alpha = 0 }
     }
-}
-
-/// Levenshtein distance, for deciding when a correction is safe
-func editDistance(_ a: String, _ b: String) -> Int {
-    let x = Array(a), y = Array(b)
-    if x.isEmpty { return y.count }
-    if y.isEmpty { return x.count }
-    var prev = Array(0...y.count)
-    for i in 1...x.count {
-        var cur = [i] + Array(repeating: 0, count: y.count)
-        for j in 1...y.count {
-            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1))
-        }
-        prev = cur
-    }
-    return prev[y.count]
-}
-
-// MARK: Suggestions bar (three slots, thin dividers, like the system one)
-
-final class SuggestionBar: UIView {
-    var onPick: ((Int) -> Void)?
-    var palette = KBPalette.dark { didSet { paint() } }
-    private(set) var literal = false
-    private var buttons: [UIButton] = []
-    private var dividers: [UIView] = []
-    private let chip = UIView()
-    private var hl: Int?
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        chip.layer.cornerRadius = 8
-        chip.layer.cornerCurve = .continuous
-        addSubview(chip)
-        for i in 0..<3 {
-            let b = UIButton(type: .custom)
-            b.tag = i
-            b.titleLabel?.font = .systemFont(ofSize: 17.5)
-            b.titleLabel?.lineBreakMode = .byTruncatingMiddle
-            b.addTarget(self, action: #selector(tap(_:)), for: .touchUpInside)
-            addSubview(b)
-            buttons.append(b)
-        }
-        for _ in 0..<2 { let d = UIView(); addSubview(d); dividers.append(d) }
-        paint()
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    func set(_ items: [String], literal: Bool, highlight: Int?) {
-        self.literal = literal
-        hl = highlight
-        for (i, b) in buttons.enumerated() {
-            let t = i < items.count ? items[i] : ""
-            b.setTitle(literal && i == 0 && !t.isEmpty ? "“\(t)”" : t, for: .normal)
-        }
-        paint()
-        setNeedsLayout()
-    }
-
-    private func paint() {
-        for (i, b) in buttons.enumerated() { b.setTitleColor(hl == i ? palette.text : palette.sub, for: .normal) }
-        dividers.forEach { $0.backgroundColor = palette.divider }
-        chip.backgroundColor = palette.panelChip
-        chip.isHidden = hl == nil
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let w = bounds.width / 3, h = bounds.height
-        for (i, b) in buttons.enumerated() { b.frame = CGRect(x: CGFloat(i) * w + 4, y: 0, width: w - 8, height: h) }
-        for (i, d) in dividers.enumerated() { d.frame = CGRect(x: CGFloat(i + 1) * w, y: 10, width: 1 / UIScreen.main.scale * 2, height: h - 20) }
-        if let hl { chip.frame = CGRect(x: CGFloat(hl) * w + 6, y: 5, width: w - 12, height: h - 10) }
-    }
-
-    @objc private func tap(_ b: UIButton) { onPick?(b.tag) }
-}
-
-// MARK: Field shown above the keys while typing an emoji search or a paste item's name
-
-final class EntryBar: UIView {
-    static let searchHeight: CGFloat = 96
-    static let titleHeight: CGFloat = 76
-
-    var onCancel: (() -> Void)?
-    var onPick: ((String) -> Void)?
-    var palette = KBPalette.dark { didSet { paint() } }
-
-    private let field = UIView()
-    private let icon = UIImageView()
-    private let label = UILabel()
-    private let caret = UIView()
-    private let cancel = UIButton(type: .system)
-    private let note = UILabel()
-    private let results = UIScrollView()
-    private var placeholder = ""
-    private var text = ""
-    private var resultItems: [String]?
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        field.layer.cornerRadius = 18
-        field.layer.cornerCurve = .continuous
-        addSubview(field)
-        icon.contentMode = .center
-        field.addSubview(icon)
-        label.font = .systemFont(ofSize: 17)
-        field.addSubview(label)
-        field.addSubview(caret)
-        let blink = CABasicAnimation(keyPath: "opacity")
-        blink.fromValue = 1; blink.toValue = 0; blink.duration = 0.55
-        blink.autoreverses = true; blink.repeatCount = .infinity
-        blink.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        caret.layer.add(blink, forKey: "blink")
-        caret.layer.cornerRadius = 1
-        cancel.setImage(UIImage(systemName: "xmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20)), for: .normal)
-        cancel.addTarget(self, action: #selector(tapCancel), for: .touchUpInside)
-        addSubview(cancel)
-        note.font = .systemFont(ofSize: 13)
-        note.lineBreakMode = .byTruncatingTail
-        addSubview(note)
-        results.showsHorizontalScrollIndicator = false
-        addSubview(results)
-        paint()
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    func configure(icon name: String, text: String, placeholder: String, note: String?, results items: [String]?) {
-        icon.image = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium))
-        self.text = text
-        self.placeholder = placeholder
-        self.note.text = note
-        self.note.isHidden = note == nil
-        resultItems = items
-        results.isHidden = items == nil
-        results.subviews.forEach { $0.removeFromSuperview() }
-        if let items {
-            var x: CGFloat = 8
-            for e in items {
-                let b = UIButton(type: .custom)
-                b.setTitle(e, for: .normal)
-                b.titleLabel?.font = .systemFont(ofSize: 30)
-                b.frame = CGRect(x: x, y: 0, width: 44, height: 44)
-                b.addAction(UIAction { [weak self] _ in self?.onPick?(e) }, for: .touchUpInside)
-                results.addSubview(b)
-                x += 44
-            }
-            results.contentSize = CGSize(width: x + 8, height: 44)
-            results.contentOffset = .zero
-        }
-        paint()
-        setNeedsLayout()
-    }
-
-    private func paint() {
-        field.backgroundColor = palette.panelChip
-        icon.tintColor = palette.sub
-        label.text = text.isEmpty ? placeholder : text
-        label.textColor = text.isEmpty ? palette.sub : palette.text
-        caret.backgroundColor = palette.blue
-        cancel.tintColor = palette.sub
-        note.textColor = palette.sub
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let w = bounds.width, side: CGFloat = w >= 700 ? 16 : 8
-        cancel.frame = CGRect(x: w - side - 36, y: 6, width: 36, height: 36)
-        field.frame = CGRect(x: side, y: 6, width: cancel.frame.minX - side - 4, height: 36)
-        icon.frame = CGRect(x: 6, y: 0, width: 26, height: 36)
-        let maxW = field.bounds.width - 44
-        let tw = min(maxW, text.isEmpty ? 0 : ceil((text as NSString).size(withAttributes: [.font: label.font!]).width))
-        label.frame = CGRect(x: 34, y: 0, width: maxW, height: 36)
-        caret.frame = CGRect(x: 34 + tw + 1, y: 8, width: 2, height: 20)
-        note.frame = CGRect(x: side + 6, y: 46, width: w - 2 * side - 12, height: 22)
-        results.frame = CGRect(x: 0, y: 46, width: w, height: 44)
-    }
-
-    @objc private func tapCancel() { onCancel?() }
 }

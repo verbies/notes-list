@@ -10,8 +10,8 @@ final class KeyCapView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        layer.cornerRadius = 8.5
-        layer.cornerCurve = .continuous
+        layer.cornerRadius = 9
+        layer.cornerCurve = .circular
         label.textAlignment = .center
         label.adjustsFontSizeToFitWidth = true
         label.minimumScaleFactor = 0.6
@@ -27,7 +27,7 @@ final class KeyCapView: UIView {
     func configure(kind: KeyKind, title: String?, symbol: String?, symbolPoint: CGFloat = 20, symbolWeight: UIImage.SymbolWeight = .regular,
                    font: UIFont, palette p: KBPalette, pressed: Bool, blue: Bool = false, dimmed: Bool = false) {
         // Skip all work when nothing about this key changed (most keys, most keystrokes)
-        let sig = "\(title ?? "")|\(symbol ?? "")|\(symbolPoint)|\(font.pointSize)|\(pressed)|\(blue)|\(dimmed)|\(p.dark)|\(labelOffsetY)"
+        let sig = "\(title ?? "")|\(symbol ?? "")|\(symbolPoint)|\(font.pointSize)|\(pressed)|\(blue)|\(dimmed)|\(p.gen)|\(p.dark)|\(labelOffsetY)"
         if sig == signature { return }
         signature = sig
         self.kind = kind
@@ -46,7 +46,11 @@ final class KeyCapView: UIView {
         label.textColor = dimmed ? fg.withAlphaComponent(0.35) : fg
         icon.tintColor = dimmed ? fg.withAlphaComponent(0.35) : fg
         backgroundColor = blue ? (pressed ? p.blue.withAlphaComponent(0.75) : p.blue) : (pressed ? p.keyPressed : p.key)
-        if p.dark {
+        radius = p.radius
+        pill = p.pill
+        layer.borderWidth = blue ? 0 : p.borderWidth
+        layer.borderColor = p.border?.cgColor
+        if p.dark || p.borderWidth > 0 {
             layer.shadowOpacity = 0
         } else {
             layer.shadowColor = p.shadow.cgColor
@@ -57,8 +61,12 @@ final class KeyCapView: UIView {
         setNeedsLayout()
     }
 
+    private var radius: CGFloat = 9
+    private var pill = false
+
     override func layoutSubviews() {
         super.layoutSubviews()
+        layer.cornerRadius = pill ? min(bounds.height, bounds.width) / 2 : radius
         label.frame = bounds.insetBy(dx: 2, dy: 0).offsetBy(dx: 0, dy: labelOffsetY)
         icon.frame = bounds
         if layer.shadowOpacity > 0 {
@@ -95,7 +103,7 @@ final class KeyPopupView: UIView {
         tx = max(2, min(bounds.width - 2 - pw, tx))
         let top = CGRect(x: tx, y: max(0, k.minY - th - 4), width: pw, height: th)
         let neckBottom = k.minY + min(12, k.height * 0.28)
-        let r: CGFloat = 10, r2: CGFloat = 8.5
+        let r: CGFloat = 10, r2: CGFloat = p.pill ? min(12, k.width / 2) : p.radius
 
         let path = UIBezierPath()
         path.move(to: CGPoint(x: top.minX, y: top.minY + r))
@@ -116,13 +124,17 @@ final class KeyPopupView: UIView {
                       controlPoint2: CGPoint(x: top.minX, y: top.maxY + (neckBottom - top.maxY) * 0.45))
         path.close()
 
+        // No implicit animation: the popup must jump straight to the new key, not glide there
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         shape.path = path.cgPath
         shape.shadowPath = path.cgPath          // without this, every popup is rendered offscreen
         shape.fillColor = p.popup.cgColor
         shape.shadowOpacity = p.dark ? 0.35 : 0.22
+        CATransaction.commit()
         label.text = text
         label.textColor = p.text
-        label.font = .systemFont(ofSize: text.count > 1 ? 26 : 34, weight: .regular)
+        label.font = .systemFont(ofSize: (text.count > 1 ? 26 : 33) + p.textDelta, weight: p.weight)
         label.frame = top.offsetBy(dx: 0, dy: -2)
         isHidden = false
     }

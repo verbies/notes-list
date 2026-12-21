@@ -3,13 +3,18 @@ import UIKit
 protocol ClipPanelDelegate: AnyObject {
     func clipUse(_ c: SharedClip, copy: Bool)
     func clipDelete(_ c: SharedClip)
-    func clipNew()
+    func clipNewFromClipboard()
+    func clipNewTyped()
+    func clipRename(_ c: SharedClip)
+    func clipEditText(_ c: SharedClip)
+    func clipMoveTop(_ c: SharedClip)
+    func clipSettings()
     func clipABC()
     func clipBackspace(repeating: Bool)
     func panelFeedback()
 }
 
-/// The grid of paste bubbles behind the clipboard key.
+/// The grid of paste bubbles behind the clipboard key, with its own settings (gear).
 final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
     weak var delegate: ClipPanelDelegate?
     var palette = KBPalette.dark { didSet { apply() } }
@@ -17,11 +22,9 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
     var accent = UIColor.systemBlue { didSet { grid.reloadData() } }
     var clips: [SharedClip] = [] { didSet { grid.reloadData(); updateEmpty() } }
     var fullAccess = true { didSet { updateEmpty() } }
-    /// false when the signing certificate removed the shared App Group: items then live in the keyboard only
-    var linked = true { didSet { updateEmpty() } }
-    private let banner = UILabel()
 
     private let header = UILabel()
+    private let gear = UIButton(type: .system)
     private let newBtn = UIButton(type: .system)
     private let layout = UICollectionViewFlowLayout()
     private lazy var grid = UICollectionView(frame: .zero, collectionViewLayout: layout)
@@ -30,6 +33,7 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
     private let abc = UIButton(type: .custom)
     private let del = DeleteButton()
     private let menu = UIStackView()
+    private let menuTitle = UILabel()
     private var menuClip: SharedClip?
     private let menuBack = UIControl()
 
@@ -38,6 +42,9 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
         header.text = "Paste"
         header.font = .systemFont(ofSize: 16, weight: .semibold)
         addSubview(header)
+        gear.setImage(UIImage(systemName: "gearshape", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)), for: .normal)
+        gear.addTarget(self, action: #selector(tapGear), for: .touchUpInside)
+        addSubview(gear)
         newBtn.setTitle("＋ New", for: .normal)
         newBtn.titleLabel?.font = .systemFont(ofSize: 15, weight: .regular)
         newBtn.addTarget(self, action: #selector(tapNew), for: .touchUpInside)
@@ -56,11 +63,6 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
         grid.addGestureRecognizer(lp)
         addSubview(grid)
 
-        banner.font = .systemFont(ofSize: 12)
-        banner.textAlignment = .center
-        banner.text = "Not linked to the Notes app · items are saved in this keyboard"
-        addSubview(banner)
-
         empty.numberOfLines = 0
         empty.textAlignment = .center
         empty.font = .systemFont(ofSize: 14)
@@ -74,62 +76,59 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
         del.onDelete = { [weak self] rep in self?.delegate?.clipBackspace(repeating: rep) }
         bar.addSubview(del)
 
-        menuBack.backgroundColor = UIColor(white: 0, alpha: 0.35)
+        menuBack.backgroundColor = UIColor(white: 0, alpha: 0.4)
         menuBack.isHidden = true
         menuBack.addTarget(self, action: #selector(closeMenu), for: .touchUpInside)
         addSubview(menuBack)
         menu.axis = .vertical
-        menu.spacing = 0
         menu.layer.cornerRadius = 14
         menu.layer.cornerCurve = .continuous
         menu.clipsToBounds = true
         menu.isHidden = true
         addSubview(menu)
+        menuTitle.font = .systemFont(ofSize: 13, weight: .semibold)
+        menuTitle.textAlignment = .center
+        menuTitle.heightAnchor.constraint(equalToConstant: 30).isActive = true
         apply()
     }
     required init?(coder: NSCoder) { fatalError() }
 
     private func apply() {
         header.textColor = palette.text
+        gear.tintColor = palette.text
         newBtn.tintColor = palette.blue
         empty.textColor = palette.sub
-        banner.textColor = palette.sub
         abc.setTitleColor(palette.text, for: .normal)
         del.tintColor = palette.text
         menu.backgroundColor = palette.popup
+        menuTitle.textColor = palette.sub
         grid.reloadData()
     }
 
     private func updateEmpty() {
-        if !fullAccess {
-            empty.text = "Allow Full Access is off for this keyboard, so it can't see your paste items.\n\nSettings › General › Keyboard › Keyboards › Notes › Allow Full Access\n(if it's already on, turn it off and on again)"
-        } else if clips.isEmpty {
-            empty.text = linked
-                ? "No paste items yet.\nCopy some text and tap ＋ New, or add them in the Notes app under Settings › Paste items."
-                : "No paste items yet.\nCopy some text and tap ＋ New."
+        if clips.isEmpty {
+            empty.text = fullAccess
+                ? "No paste items yet.\nCopy some text and tap ＋ New, or type one in."
+                : "No paste items yet. Tap ＋ New to type one in.\nTo save what you copy, turn on Allow Full Access:\nSettings › General › Keyboard › Keyboards › Notes"
         } else { empty.text = nil }
-        banner.isHidden = !fullAccess || linked
-        setNeedsLayout()
         empty.isHidden = empty.text == nil
-        newBtn.isHidden = !fullAccess
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         let w = bounds.width, h = bounds.height
-        let side: CGFloat = w >= 700 ? 16 : 10
-        header.frame = CGRect(x: side + 2, y: 8, width: 160, height: 30)
+        let side: CGFloat = w >= 700 ? 16 : 12
+        header.frame = CGRect(x: side + 2, y: 8, width: 120, height: 30)
         newBtn.sizeToFit()
         newBtn.frame = CGRect(x: w - side - newBtn.bounds.width - 2, y: 8, width: newBtn.bounds.width + 2, height: 30)
+        gear.frame = CGRect(x: newBtn.frame.minX - 44, y: 6, width: 36, height: 34)
         let barH: CGFloat = 44
         bar.frame = CGRect(x: 0, y: h - barH, width: w, height: barH)
-        abc.frame = CGRect(x: side, y: 4, width: 50, height: 36)
-        del.frame = CGRect(x: w - side - 50, y: 4, width: 50, height: 36)
-        banner.frame = CGRect(x: side, y: 38, width: w - 2 * side, height: 16)
-        let gy: CGFloat = banner.isHidden ? 44 : 58
-        grid.frame = CGRect(x: 0, y: gy, width: w, height: h - gy - barH)
+        abc.frame = CGRect(x: side - 2, y: 4, width: 50, height: 36)
+        del.frame = CGRect(x: w - side - 48, y: 4, width: 50, height: 36)
+        grid.frame = CGRect(x: 0, y: 44, width: w, height: h - 44 - barH)
         layout.sectionInset = UIEdgeInsets(top: 2, left: side, bottom: 8, right: side)
-        empty.frame = grid.frame.insetBy(dx: 28, dy: 8)
+        empty.frame = grid.frame.insetBy(dx: 24, dy: 8)
         menuBack.frame = bounds
         layout.invalidateLayout()
     }
@@ -141,7 +140,7 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
         return base + (settings.preview && settings.size != "s" ? 14 : 0)
     }
 
-    func collectionView(_ cv: UICollectionView, numberOfItemsInSection s: Int) -> Int { fullAccess ? clips.count : 0 }
+    func collectionView(_ cv: UICollectionView, numberOfItemsInSection s: Int) -> Int { clips.count }
 
     func collectionView(_ cv: UICollectionView, layout l: UICollectionViewLayout, sizeForItemAt ip: IndexPath) -> CGSize {
         let cols = CGFloat(max(1, min(4, settings.cols)))
@@ -160,61 +159,78 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
         delegate?.clipUse(clips[ip.item], copy: settings.tap == "copy")
     }
 
-    @objc private func tapNew() { delegate?.clipNew() }
+    @objc private func tapGear() { delegate?.clipSettings() }
     @objc private func tapABC() { delegate?.clipABC() }
 
-    // MARK: Hold a bubble: the other action, or delete
+    @objc private func tapNew() {
+        if fullAccess {
+            showMenu(title: "New paste item", [
+                ("From what you copied", "doc.on.clipboard", palette.text, { [weak self] in self?.delegate?.clipNewFromClipboard() }),
+                ("Type it in", "keyboard", palette.text, { [weak self] in self?.delegate?.clipNewTyped() }),
+                ("Cancel", "xmark", palette.sub, {}),
+            ])
+        } else {
+            delegate?.clipNewTyped()
+        }
+    }
+
+    // MARK: Hold a bubble
 
     @objc private func longPress(_ g: UILongPressGestureRecognizer) {
         guard g.state == .began, let ip = grid.indexPathForItem(at: g.location(in: grid)) else { return }
         delegate?.panelFeedback()
-        showMenu(for: clips[ip.item])
+        let c = clips[ip.item]
+        let copyFirst = settings.tap != "copy"
+        showMenu(title: c.title, [
+            (copyFirst ? "Copy" : "Type it", copyFirst ? "doc.on.doc" : "keyboard", palette.text, { [weak self] in self?.delegate?.clipUse(c, copy: copyFirst) }),
+            ("Rename", "pencil", palette.text, { [weak self] in self?.delegate?.clipRename(c) }),
+            ("Edit text", "text.alignleft", palette.text, { [weak self] in self?.delegate?.clipEditText(c) }),
+            ("Move to top", "arrow.up.to.line", palette.text, { [weak self] in self?.delegate?.clipMoveTop(c) }),
+            ("Delete", "trash", .systemRed, { [weak self] in self?.delegate?.clipDelete(c) }),
+        ])
     }
 
-    private func showMenu(for c: SharedClip) {
-        menuClip = c
+    private var actions: [() -> Void] = []
+
+    private func showMenu(title: String, _ items: [(String, String, UIColor, () -> Void)]) {
         menu.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        let copyFirst = settings.tap != "copy"
-        let items: [(String, String, UIColor, Selector)] = [
-            (copyFirst ? "Copy" : "Type it", copyFirst ? "doc.on.doc" : "keyboard", palette.text, #selector(menuAlt)),
-            ("Delete", "trash", .systemRed, #selector(menuDelete)),
-            ("Cancel", "xmark", palette.sub, #selector(closeMenu)),
-        ]
+        actions = items.map(\.3)
+        menuTitle.text = title
+        menu.addArrangedSubview(menuTitle)
+        let rowH: CGFloat = min(40, max(32, (bounds.height - 30 - 16) / CGFloat(items.count)))
         for (i, it) in items.enumerated() {
+            let line = UIView(); line.backgroundColor = palette.divider
+            line.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+            menu.addArrangedSubview(line)
             let b = UIButton(type: .system)
             var cfg = UIButton.Configuration.plain()
             cfg.title = it.0
             cfg.image = UIImage(systemName: it.1, withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .medium))
-            cfg.imagePadding = 8
+            cfg.imagePadding = 10
             cfg.baseForegroundColor = it.2
             cfg.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)
             b.configuration = cfg
             b.contentHorizontalAlignment = .leading
-            b.heightAnchor.constraint(equalToConstant: 44).isActive = true
-            b.addTarget(self, action: it.3, for: .touchUpInside)
+            b.heightAnchor.constraint(equalToConstant: rowH).isActive = true
+            b.tag = i
+            b.addTarget(self, action: #selector(menuTap(_:)), for: .touchUpInside)
             menu.addArrangedSubview(b)
-            if i < items.count - 1 {
-                let line = UIView(); line.backgroundColor = palette.divider
-                line.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
-                menu.addArrangedSubview(line)
-            }
         }
-        let w: CGFloat = 220
-        menu.frame = CGRect(x: (bounds.width - w) / 2, y: max(8, (bounds.height - 134) / 2), width: w, height: 133)
+        let h = 30 + CGFloat(items.count) * (rowH + 0.5)
+        let w = min(260, bounds.width - 32)
+        menu.frame = CGRect(x: (bounds.width - w) / 2, y: max(6, (bounds.height - h) / 2), width: w, height: h)
         menuBack.isHidden = false
         menu.isHidden = false
         bringSubviewToFront(menuBack); bringSubviewToFront(menu)
     }
 
-    @objc private func closeMenu() { menu.isHidden = true; menuBack.isHidden = true; menuClip = nil }
-    @objc private func menuAlt() {
-        if let c = menuClip { delegate?.clipUse(c, copy: settings.tap != "copy") }
+    @objc private func menuTap(_ b: UIButton) {
+        let a = b.tag < actions.count ? actions[b.tag] : nil
         closeMenu()
+        a?()
     }
-    @objc private func menuDelete() {
-        if let c = menuClip { delegate?.clipDelete(c) }
-        closeMenu()
-    }
+
+    @objc private func closeMenu() { menu.isHidden = true; menuBack.isHidden = true }
 }
 
 final class ClipCell: UICollectionViewCell {
@@ -222,48 +238,43 @@ final class ClipCell: UICollectionViewCell {
     private let sub = UILabel()
     private var pressBg: UIColor = .clear
     private var restBg: UIColor = .clear
+    private var centered = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         contentView.layer.cornerCurve = .continuous
-        title.font = .systemFont(ofSize: 15, weight: .semibold)
         sub.font = .systemFont(ofSize: 12.5)
         contentView.addSubview(title)
         contentView.addSubview(sub)
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    private var centered = false
-
     func configure(_ c: SharedClip, s: SharedKB, palette p: KBPalette, accent: UIColor) {
         title.text = c.title.isEmpty ? "Untitled" : c.title
-        let first = c.text.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? ""
-        sub.text = first
+        sub.text = c.text.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? ""
         sub.isHidden = !(s.preview && s.size != "s")
         centered = s.style == "pill"
         title.textAlignment = centered ? .center : .left
         sub.textAlignment = centered ? .center : .left
         title.font = .systemFont(ofSize: s.size == "l" ? 16.5 : s.size == "s" ? 14 : 15, weight: .semibold)
-        let layer = contentView.layer
-        layer.borderWidth = 0
+        let l = contentView.layer
+        l.borderWidth = 0
         switch s.style {
         case "outline":
             restBg = .clear
-            layer.borderWidth = 1
-            layer.borderColor = p.text.withAlphaComponent(0.28).cgColor
+            l.borderWidth = 1
+            l.borderColor = p.text.withAlphaComponent(0.28).cgColor
             title.textColor = p.text; sub.textColor = p.sub
         case "accent":
             restBg = accent.withAlphaComponent(0.24)
             title.textColor = accent; sub.textColor = accent.withAlphaComponent(0.75)
         default:
-            restBg = p.key
+            restBg = p.key.withAlphaComponent(max(0.35, p.key.cgColor.alpha))
             title.textColor = p.text; sub.textColor = p.sub
+            if p.borderWidth > 0 { l.borderWidth = p.borderWidth; l.borderColor = p.border?.cgColor }
         }
         pressBg = s.style == "accent" ? accent.withAlphaComponent(0.4) : p.keyPressed
         contentView.backgroundColor = restBg
-        if !p.dark && s.style != "outline" && s.style != "accent" {
-            layer.shadowColor = p.shadow.cgColor; layer.shadowOffset = CGSize(width: 0, height: 1); layer.shadowRadius = 0; layer.shadowOpacity = 1
-        } else { layer.shadowOpacity = 0 }
         setNeedsLayout()
     }
 

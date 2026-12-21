@@ -513,7 +513,6 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <button class="row" role="switch" data-k="kbPrev"><span class="rt"><span>Show text preview</span><small>A line of the paste under its title</small></span><span class="sw"></span></button>
 <div class="row"><span class="rt"><span>Tapping a bubble</span></span><div class="seg" data-set="kbTap"><button data-v="type">Types it</button><button data-v="copy">Copies it</button></div></div>
 <button class="row" role="switch" data-k="kbSugg"><span class="rt"><span>Suggestions bar</span><small>Word suggestions above the keys</small></span><span class="sw"></span></button>
-<button class="row" role="switch" data-k="kbHap"><span class="rt"><span>Key haptics</span></span><span class="sw"></span></button>
 </div>
 <div class="sh"><span>Notifications</span></div>
 <div class="grp">
@@ -1361,7 +1360,7 @@ else if(r==='keyboard'){setTab(3);setTimeout(()=>{const k=q('#natS');if(k)k.scro
 else if(r==='list'){if(!WIDE)setTab(0)}}
 window.NB={recv(m){if(!m)return;if(Array.isArray(m.ops)&&m.ops.length)applyOps(m.ops);if(m.open)route(m.open);if(m.perm)q('#nNote').textContent=m.perm;if(m.kb)kbStatus(m.kb)}};
 function kbStatus(k){const el=q('#kbSt');if(!el)return;let t,c='';
-if(!k.group){t='Your signing certificate removed the shared App Group, so the keyboard can\'t see items added here. Items you add from the keyboard still work there.';c='kbst-warn'}
+if(!k.group){t='Your certificate keeps the app and keyboard apart, so manage paste items and keyboard settings from the gear in the keyboard\'s paste panel.';c='kbst-warn'}
 else if(!k.enabled){t='Not added yet · Keyboards › Add New Keyboard › Notes, then Allow Full Access';c='kbst-warn'}
 else if(!k.seen){t='Added · now turn on Allow Full Access and open the keyboard once';c='kbst-warn'}
 else{t='Connected · Full Access is on';c='kbst-ok'}
