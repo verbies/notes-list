@@ -27,7 +27,7 @@ final class Root: UIViewController {
 
     /// Where every key is on screen right now
     private func publish() {
-        guard let k = find(field.kb.view) else { return }
+        guard let k = keysView(in: field.kb.view) else { return }
         var m: [String: [Double]] = [:]
         for d in k.keys {
             let f = k.convert(d.frame, to: nil)
@@ -43,7 +43,7 @@ final class Root: UIViewController {
         if let j = try? JSONSerialization.data(withJSONObject: m) { map.accessibilityValue = String(decoding: j, as: UTF8.self) }
         map.accessibilityLabel = field.text
     }
-    private func find(_ v: UIView) -> KeysView? { (v as? KeysView) ?? v.subviews.lazy.compactMap { self.find($0) }.first }
+    private func keysView(in v: UIView) -> KeysView? { (v as? KeysView) ?? v.subviews.lazy.compactMap { self.keysView(in: $0) }.first }
 }
 
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
