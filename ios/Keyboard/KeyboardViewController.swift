@@ -221,7 +221,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         priorCache = nil
     }
 
-    private var hasSelection: Bool { !(textDocumentProxy.selectedText ?? "").isEmpty }
+    private var hasSelection: Bool { !ownEditIsRecent && !(textDocumentProxy.selectedText ?? "").isEmpty }
 
     /// Where each letter of the current word was tapped
     private var wordTaps: [KeyTap] = []
@@ -762,11 +762,16 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     private func afterEdit() {
         priorCache = nil
         if !shiftHeld { autoCap() }
-        updateReturn()
+        let empty = contextBefore().isEmpty
+        if empty || wasEmpty { updateReturn() }
+        wasEmpty = empty
         updateSuggestions()
-        keysView.shift = shift
-        keysView.repaint()
+        // Redrawing the keys is the slowest part of a key press, and it's only needed when they look different
+        let look = "\(shift)|\(keysView.returnDimmed)|\(keysView.returnTitle ?? "")|\(kbLayer)"
+        if look != keyLook || keysView.shift != shift { keyLook = look; keysView.shift = shift; keysView.repaint() }
     }
+    private var wasEmpty = true
+    private var keyLook = ""
 
     // MARK: Capitals and return key
 

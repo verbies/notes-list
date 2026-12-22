@@ -111,7 +111,7 @@ struct WordGuess {
 
 extension WordModel {
     // Costs in nats. A tap dead centre on the neighbouring key costs 2; far-off letters are capped.
-    private static let sx = 0.5, sy = 0.45, cap = 5.0
+    private static let sx = 0.5, sy = 0.45, cap = 6.5
 
     static func tapCosts(_ t: Tap) -> [Double] {
         var r = [Double](repeating: cap, count: 27)
@@ -245,7 +245,7 @@ extension WordModel {
         return best.word
     }
     private static let unknownWord = -16.5
-    private static let shortForms: Set<String> = ["tx", "nj", "nc", "sc", "ca", "uk", "eu", "rn", "bc", "fb", "gm", "gn", "jk", "nm", "np", "ty", "yw", "ur", "tv", "pc", "id", "dm", "ig", "yt", "vs", "ft", "lb", "oz", "cm", "mm", "km", "kg", "pm", "am", "st", "rd", "hr", "hq", "ai", "ui", "ux", "qr", "pr", "ps", "ox", "ax", "pi", "pa", "ma", "xx", "mr", "ms", "dr", "jr", "oy", "en", "es", "le", "un", "du", "te", "mi", "su", "xl", "xs", "sm", "lg", "fl", "az", "va", "wa", "co", "de", "la", "el", "ew", "aw", "eh", "uh", "um", "hm", "ow", "oi", "yo", "ya", "ye", "ex", "gg", "gl", "wp", "tf", "af", "fs", "gf", "bf", "ok", "kk", "lo", "hi", "ha", "he", "bs", "os", "ip", "io"]
+    static let shortForms: Set<String> = ["tx", "nj", "nc", "sc", "ca", "uk", "eu", "rn", "bc", "fb", "gm", "gn", "jk", "nm", "np", "ty", "yw", "ur", "tv", "pc", "id", "dm", "ig", "yt", "vs", "ft", "lb", "oz", "cm", "mm", "km", "kg", "pm", "am", "st", "rd", "hr", "hq", "ai", "ui", "ux", "qr", "pr", "ps", "ox", "ax", "pi", "pa", "ma", "xx", "mr", "ms", "dr", "jr", "oy", "en", "es", "le", "un", "du", "te", "mi", "su", "xl", "xs", "sm", "lg", "fl", "az", "va", "wa", "co", "de", "la", "el", "ew", "aw", "eh", "uh", "um", "hm", "ow", "oi", "yo", "ya", "ye", "ex", "gg", "gl", "wp", "tf", "af", "fs", "gf", "bf", "ok", "kk", "lo", "hi", "ha", "he", "bs", "os", "ip", "io"]
 
     static func centerTaps(_ w: String) -> [Tap] {
         w.map { c in let p = KeyGrid.center(c) ?? (0, 0); return Tap(x: p.x, y: p.y, typed: c) }
