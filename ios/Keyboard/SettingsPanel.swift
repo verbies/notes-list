@@ -5,6 +5,8 @@ import UIKit
 final class SettingsPanel: UIView {
     var onChange: ((KBPrefs) -> Void)?
     var onBack: (() -> Void)?
+    var onExport: (() -> Void)?
+    var onImport: (() -> Void)?
     var palette = KBPalette.dark { didSet { if !applying { rebuild() } } }
     var prefs = KBPrefs() { didSet { if !applying { rebuild() } } }
 
@@ -87,8 +89,16 @@ final class SettingsPanel: UIView {
                 self.changed { $0.kb.tap = i == 1 ? "copy" : "type" } },
         ])
 
+        section("Move to a new install")
+        group([
+            buttonRow("Export paste items", "square.and.arrow.up", "Copies them, with these settings, to the clipboard") { self.onExport?() },
+            buttonRow("Import paste items", "square.and.arrow.down", "Paste an export back in from the clipboard") { self.onImport?() },
+        ])
+
         section("Keyboard")
         group([
+            switchRow("Autocorrect", t.autocorrect) { v in self.changed { $0.theme.autocorrect = v } },
+            switchRow("Inline predictions", t.inline) { v in self.changed { $0.theme.inline = v } },
             switchRow("Suggestions bar", kb.sugg) { v in self.changed { $0.kb.sugg = v } },
             switchRow("Key popups", t.popups) { v in self.changed { $0.theme.popups = v } },
             switchRow("Key sounds", t.sound) { v in self.changed { $0.theme.sound = v } },
@@ -194,6 +204,29 @@ final class SettingsPanel: UIView {
         sw.setContentHuggingPriority(.required, for: .horizontal)
         sw.addAction(UIAction { [weak sw] _ in if let sw { act(sw.isOn) } }, for: .valueChanged)
         return row([label(name), sw])
+    }
+
+    private func buttonRow(_ name: String, _ icon: String, _ note: String, _ act: @escaping () -> Void) -> UIView {
+        let b = UIButton(type: .system)
+        var cfg = UIButton.Configuration.plain()
+        cfg.title = name
+        cfg.subtitle = note
+        cfg.image = UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium))
+        cfg.imagePadding = 10
+        cfg.baseForegroundColor = palette.blue
+        cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
+            var a = a; a.font = UIFont.systemFont(ofSize: 15, weight: .medium); return a
+        }
+        let sub = palette.sub
+        cfg.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
+            var a = a; a.font = UIFont.systemFont(ofSize: 12); a.foregroundColor = sub; return a
+        }
+        cfg.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12)
+        b.configuration = cfg
+        b.contentHorizontalAlignment = .leading
+        b.addAction(UIAction { _ in act() }, for: .touchUpInside)
+        b.heightAnchor.constraint(greaterThanOrEqualToConstant: 50).isActive = true
+        return b
     }
 
     private func accentRow(_ cur: String) -> UIView {

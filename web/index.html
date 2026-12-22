@@ -409,6 +409,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .kbpv.outline .kbb{background:transparent;border:1px solid rgba(255,255,255,.28)}
 .kbpv.accent .kbb{background:color-mix(in srgb,var(--ac) 24%,transparent);color:var(--ac)}
 .kbpv.accent .kbb small{color:color-mix(in srgb,var(--ac) 70%,transparent)}
+.clio{margin:8px 0 4px}
 .kbst-ok{color:#30d158!important}.kbst-warn{color:#f0b25a!important}
 .cll .cladd{color:var(--ac);font-weight:500}.cll .cladd i{font-size:20px}
 .kbpv .kbb{cursor:pointer;-webkit-tap-highlight-color:transparent}.kbpv .kbb:active{filter:brightness(1.25)}
@@ -467,7 +468,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 </section>
 
 <section class="scr" id="sL">
-<header class="hd"><div><div class="dt" id="lbSt">Shipping</div><h1>Labels</h1></div><span class="hdbs"><button class="ib" id="lbAdd" aria-label="Add a label PDF"><i class="ti ti-file-plus"></i></button><button class="ib" id="lbShare" aria-label="Share all labels as one PDF"><i class="ti ti-share"></i></button></span></header>
+<header class="hd"><div><div class="dt" id="lbSt">Shipping</div><h1>Labels</h1></div><span class="hdbs"><button class="ib" id="lbAdd" aria-label="Add a label PDF"><i class="ti ti-file-plus"></i></button><button class="ib" id="lbClear" aria-label="Clear all labels"><i class="ti ti-trash-x"></i></button><button class="ib" id="lbShare" aria-label="Share all labels as one PDF"><i class="ti ti-share"></i></button></span></header>
 <div id="lbList"></div>
 </section>
 
@@ -517,6 +518,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <div class="grp"><button class="row" id="kbSetup"><i class="ti ti-keyboard"></i><span class="rt"><span>Set up the Notes keyboard</span><small id="kbSt">Keyboards › turn on Notes and Allow Full Access</small></span><i class="ti ti-chevron-right"></i></button></div>
 <div class="sh"><span>Paste items</span><button class="lnk b" id="clAdd">Add</button></div>
 <div class="grp cll" id="clList"></div>
+<div class="shrow clio"><button class="pbtn" id="clExp"><i class="ti ti-upload"></i><span>Export</span></button><button class="pbtn" id="clImp"><i class="ti ti-download"></i><span>Import</span></button></div>
 <div class="sh"><span>Paste grid</span></div>
 <div class="kbpv" id="kbpv"></div>
 <div class="grp">
@@ -1383,7 +1385,7 @@ el.textContent=t;el.className=c}
 let LB=[];
 function renderLabels(){const L=q('#lbList');if(!L)return;const n=LB.length,pages=LB.reduce((a,l)=>a+(l.pages||[]).length,0);
 q('#lbSt').textContent=n?`${pages} label${pages===1?'':'s'}${n!==pages?` · ${n} files`:''}`:'Shipping';
-q('#lbShare').disabled=!n;q('#lbShare').style.opacity=n?1:.35;
+q('#lbShare').disabled=!n;q('#lbShare').style.opacity=n?1:.35;q('#lbClear').disabled=!n;q('#lbClear').style.opacity=n?1:.35;
 if(!NBH){L.innerHTML='<div class="empty"><b>Labels live in the iPhone app</b>Share a shipping label PDF to Notes from Depop, Vinted, Mail or Files and it shows up here.</div>';q('#lbAdd').hidden=true;return}
 if(!n){L.innerHTML='<div class="empty"><b>No labels yet</b>Share a shipping label PDF to Notes from Depop, Vinted, Mail or Files, or tap the file button to add one. Then share them all as one PDF to print.</div>';return}
 L.innerHTML=LB.map((l,k)=>{const d=new Date(l.added);const pg=l.pages||[];return`<div class="lbc" data-id="${esc(l.id)}">${pg.map((src,i)=>`<img class="lbp" src="${src}" alt="Label ${k+1}${pg.length>1?' page '+(i+1):''}" loading="lazy">`).join('')}<div class="lbm"><span class="lbn">${k+1}</span><span class="rt"><span>${esc(l.name||'Label')}</span><small>${d.toLocaleDateString([],{month:'short',day:'numeric'})}, ${tf(l.added)}${pg.length>1?` · ${pg.length} pages`:''}</small></span>${k>0?'<button class="ib" data-mv="-1" aria-label="Move up"><i class="ti ti-arrow-bar-to-up"></i></button>':''}<button class="ib" data-del="1" aria-label="Delete label"><i class="ti ti-trash"></i></button></div></div>`}).join('')}
@@ -1391,6 +1393,7 @@ q('#lbList').addEventListener('click',e=>{const c=e.target.closest('.lbc');if(!c
 if(e.target.closest('[data-del]')){const l=LB.find(x=>x.id===id);ask('Delete this label?',(l&&l.name?l.name+' is':'It\'s')+' removed from Labels.','Delete',()=>{LB=LB.filter(x=>x.id!==id);renderLabels();nbPost({type:'deleteLabel',id})});return}
 if(e.target.closest('[data-mv]')){nbPost({type:'moveLabel',id,by:-1})}});
 q('#lbAdd').onclick=()=>nbPost({type:'pickLabel'});
+q('#lbClear').onclick=()=>{if(!LB.length)return;const pages=LB.reduce((a,l)=>a+(l.pages||[]).length,0);ask('Clear all labels?',`All ${pages} label${pages===1?'':'s'} are removed from this phone. This can\'t be undone.`,'Clear all',()=>{LB=[];renderLabels();nbPost({type:'clearLabels'})})};
 q('#lbShare').onclick=()=>{if(!LB.length)return toast('No labels to share yet');nbPost({type:'shareLabels'})};
 
 /* Paste items for the keyboard */
@@ -1411,6 +1414,15 @@ if(CL){CL.title=t;CL.text=x}else S.clips.push({id:String(nid()),title:t,text:x})
 q('#clDel').onclick=()=>{if(!CL)return;const c=CL,k=S.clips.indexOf(c);S.clips.splice(k,1);save();closeSheet();renderClips();toast('Paste item deleted',()=>{S.clips.splice(k,0,c);save();renderClips()})};
 q('#clTop').onclick=()=>{if(!CL)return;S.clips.splice(S.clips.indexOf(CL),1);S.clips.unshift(CL);save();renderClips();q('#clTop').hidden=true;toast('Moved to the top of the grid')};
 q('#clPaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)return toast('The clipboard is empty');const ta=q('#clTx');ta.value=ta.value?ta.value+(ta.value.endsWith('\n')?'':'\n')+t:t}catch(e){toast('Couldn\'t read the clipboard')}};
+/* Export / import paste items through the clipboard (same format as the keyboard's, so either side can read it) */
+const CLTAG='NOTES-PASTES-1:';
+const b64e=s=>{const b=new TextEncoder().encode(s);let r='';for(let i=0;i<b.length;i+=8192)r+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(r)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
+q('#clExp').onclick=async()=>{if(!S.clips.length)return toast('No paste items to export');try{await navigator.clipboard.writeText(CLTAG+b64e(JSON.stringify({clips:S.clips.map(c=>({id:String(c.id),title:c.title,text:c.text}))})));toast(`Copied ${S.clips.length} paste item${S.clips.length===1?'':'s'}`)}catch(e){toast('Couldn\'t copy to the clipboard')}};
+q('#clImp').onclick=async()=>{let t='';try{t=(await navigator.clipboard.readText()||'').trim()}catch(e){return toast('Couldn\'t read the clipboard')}
+if(!t.startsWith(CLTAG))return toast('Copy an export first, then tap Import');let o;try{o=JSON.parse(b64d(t.slice(CLTAG.length)))}catch(e){return toast('That export couldn\'t be read')}
+let n=0;(o.clips||[]).forEach(c=>{if(c&&typeof c.text==='string'&&!S.clips.some(x=>x.title===c.title&&x.text===c.text)){S.clips.push({id:String(c.id||nid()),title:String(c.title||'Paste'),text:c.text});n++}});
+if(n){save();renderClips()}toast(n?`Imported ${n} paste item${n===1?'':'s'}`:'Already up to date')};
 q('#kbSetup').onclick=()=>nbPost({type:'openSettings'});q('#nOpen').onclick=()=>nbPost({type:'openSettings',to:'notifications'});
 if(NBH)q('#natS').hidden=false;
 

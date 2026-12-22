@@ -77,6 +77,10 @@ enum LabelStore {
         for i in 0..<lb.pages { try? FileManager.default.removeItem(at: dir.appendingPathComponent("\(id)-\(i).jpg")) }
     }
 
+    static func clearAll() {
+        for lb in list() { delete(lb.id) }
+    }
+
     static func move(_ id: String, by delta: Int) {
         var l = list()
         guard let k = l.firstIndex(where: { $0.id == id }) else { return }
@@ -125,6 +129,9 @@ extension WebViewController: UIDocumentPickerDelegate {
             sendLabels()
         case "deleteLabel":
             if let id = body["id"] as? String { LabelStore.delete(id) }
+            sendLabels()
+        case "clearLabels":
+            LabelStore.clearAll()
             sendLabels()
         case "moveLabel":
             if let id = body["id"] as? String, let d = body["by"] as? Int { LabelStore.move(id, by: d) }

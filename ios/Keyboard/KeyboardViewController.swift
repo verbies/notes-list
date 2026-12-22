@@ -55,6 +55,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        WordModel.shared.loadInBackground()
         bgView.isUserInteractionEnabled = false
         bgView.layer.cornerRadius = 28
         bgView.layer.cornerCurve = .continuous
@@ -74,6 +75,8 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         entryBar.onSave = { [weak self] in self?.saveEntry() }
         settingsPanel.onBack = { [weak self] in self?.mode = .clips; self?.refreshAll() }
         settingsPanel.onChange = { [weak self] p in self?.applyPrefs(p) }
+        settingsPanel.onExport = { [weak self] in self?.exportPastes() }
+        settingsPanel.onImport = { [weak self] in self?.importPastes() }
 
         toast.font = .systemFont(ofSize: 14, weight: .medium)
         toast.textAlignment = .center
@@ -330,9 +333,57 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         if prefs.theme.sound { DispatchQueue.main.async { UIDevice.current.playInputClick() } }
     }
 
-    func keysPreviousChar() -> Character? {
-        guard entry == .none else { return entryText.last }
-        return textDocumentProxy.documentContextBeforeInput?.last
+    /// Next-letter odds for the invisible key targets, from the letters typed so far in this word
+    func keysLetterPriors() -> [Character: Double]? {
+        var prefix = ""
+        let src = entry == .none ? contextBefore() : entryText
+        for ch in src.reversed() {
+            if ch.isLetter || ch == "'" || ch == "’" { prefix.insert(ch, at: prefix.startIndex) } else { break }
+        }
+        return WordModel.shared.nextLetter(after: prefix.lowercased().replacingOccurrences(of: "’", with: "'"))
+    }
+
+    // MARK: Inline prediction (the rest of the word, shown in the text; space accepts it)
+
+    private var inline = ""
+
+    /// Text before the cursor, without the inline prediction
+    private func contextBefore() -> String {
+        let b = textDocumentProxy.documentContextBeforeInput ?? ""
+        return !inline.isEmpty && b.hasSuffix(inline) ? String(b.dropLast(inline.count)) : b
+    }
+
+    private func showInline(_ rest: String) {
+        guard !rest.isEmpty, entry == .none else { return }
+        lastOwnEdit = Date()
+        textDocumentProxy.setMarkedText(rest, selectedRange: NSRange(location: (rest as NSString).length, length: 0))
+        inline = rest
+    }
+
+    private func clearInline() {
+        guard !inline.isEmpty else { return }
+        lastOwnEdit = Date()
+        textDocumentProxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+        textDocumentProxy.unmarkText()
+        inline = ""
+    }
+
+    private func acceptInline() -> Bool {
+        guard !inline.isEmpty else { return false }
+        lastOwnEdit = Date()
+        textDocumentProxy.unmarkText()
+        inline = ""
+        return true
+    }
+
+    override func selectionWillChange(_ textInput: UITextInput?) {
+        super.selectionWillChange(textInput)
+        if Date().timeIntervalSince(lastOwnEdit) > 0.15 { clearInline() }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        clearInline()
+        super.viewWillDisappear(animated)
     }
 
     func keysGlobe() { advanceToNextInputMode() }
@@ -344,6 +395,14 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             if shift == .on { shift = .off; keysView.shift = shift; keysView.repaint() }
             updateEntry()
             return
+        }
+        let isWordChar = s.count == 1 && (s.first!.isLetter || s == "'" || s == "’")
+        if isWordChar {
+            // Typing over the inline prediction replaces it
+            inline = ""
+        } else {
+            clearInline()
+            if ".,!?;:".contains(s) { autocorrectWord() }
         }
         textDocumentProxy.insertText(s)
         if shift == .on { shift = .off }
@@ -360,11 +419,14 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             updateEntry()
             return
         }
+        clearInline()
         let proxy = textDocumentProxy
         let before = proxy.documentContextBeforeInput ?? ""
         if count == 0, let c = lastCorrection, before.hasSuffix(c.to + " ") {
+            // Undo the autocorrection and remember the word, so it isn't corrected again
             for _ in 0..<(c.to.count + 1) { proxy.deleteBackward() }
             proxy.insertText(c.from)
+            learn(c.from)
             lastCorrection = nil
             afterEdit()
             return
@@ -385,6 +447,13 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     func keysSpace() {
         if entry != .none { entryText += " "; updateEntry(); return }
         let proxy = textDocumentProxy
+        if acceptInline() {
+            proxy.insertText(" ")
+            lastSpace = Date()
+            lastCorrection = nil
+            afterEdit()
+            return
+        }
         let before = proxy.documentContextBeforeInput ?? ""
         let now = Date()
         let kt = proxy.keyboardType ?? .default
@@ -410,6 +479,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         case .clipText: entryText += "\n"; updateEntry(); return
         case .none: break
         }
+        clearInline()
         autocorrectWord()
         textDocumentProxy.insertText("\n")
         afterEdit()
@@ -455,9 +525,28 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         textDocumentProxy.adjustTextPosition(byCharacterOffset: steps)
     }
 
+    /// Up or down a line, keeping roughly the same column
+    func keysTrackpadLine(_ dir: Int) {
+        let p = textDocumentProxy
+        let before = p.documentContextBeforeInput ?? ""
+        let lines = before.components(separatedBy: "\n")
+        let col = lines.last?.count ?? 0
+        if dir < 0 {
+            guard lines.count >= 2 else { p.adjustTextPosition(byCharacterOffset: -col); return }
+            let prevLen = lines[lines.count - 2].count
+            p.adjustTextPosition(byCharacterOffset: -(col + 1 + max(0, prevLen - min(col, prevLen))))
+        } else {
+            let after = p.documentContextAfterInput ?? ""
+            let parts = after.components(separatedBy: "\n")
+            guard parts.count >= 2 else { p.adjustTextPosition(byCharacterOffset: parts.first?.count ?? 0); return }
+            p.adjustTextPosition(byCharacterOffset: parts[0].count + 1 + min(col, parts[1].count))
+        }
+    }
+
     func keysTrackpadActive(_ on: Bool) {
+        if on { clearInline() }
         UIView.animate(withDuration: 0.15) { self.bar.alpha = on ? 0 : 1 }
-        if !on { afterEdit() }
+        if !on { lastOwnEdit = .distantPast; afterEdit() }
     }
 
     private func afterEdit() {
@@ -535,7 +624,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     ]
 
     private func currentWord() -> String {
-        let before = textDocumentProxy.documentContextBeforeInput ?? ""
+        let before = contextBefore()
         var w = ""
         for ch in before.reversed() {
             if ch.isLetter || ch == "'" || ch == "’" { w.insert(ch, at: w.startIndex) } else { break }
@@ -553,8 +642,23 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     private var autocorrectAllowed: Bool {
         let p = textDocumentProxy
         let kt = p.keyboardType ?? .default
-        return (p.autocorrectionType ?? .default) != .no && kt != .URL && kt != .emailAddress && kt != .webSearch && kt != .twitter
-            && kbLayer == .letters
+        return prefs.theme.autocorrect && (p.autocorrectionType ?? .default) != .no
+            && kt != .URL && kt != .emailAddress && kt != .webSearch && kt != .twitter && kbLayer == .letters
+    }
+
+    /// Words you've un-corrected (backspace right after a correction) are left alone from then on
+    private var learned: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "learnedWords") ?? [])
+    private func learn(_ w: String) {
+        learned.insert(w.lowercased())
+        UserDefaults.standard.set(Array(learned.suffix(2000)), forKey: "learnedWords")
+    }
+
+    /// A capitalised word in the middle of a sentence is probably a name: don't correct it
+    private func looksLikeName(_ w: String) -> Bool {
+        guard let f = w.first, f.isUppercase, w.count > 1 else { return false }
+        let before = contextBefore().dropLast(w.count).trimmingCharacters(in: .whitespaces)
+        guard let l = before.last else { return false }
+        return !".!?\n".contains(l)
     }
 
     /// Contractions are instant; spelling fixes come from the background check made while you typed the word
@@ -592,21 +696,31 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             return
         }
         let allowFix = autocorrectAllowed && Self.contractions[w.lowercased()] == nil
+            && !learned.contains(w.lowercased()) && !looksLikeName(w)
+        let wantInline = prefs.theme.inline && inline.isEmpty && kbLayer == .letters
         let lang = self.lang, ck = checker
+        let model = WordModel.shared
         let work = DispatchWorkItem { [weak self] in
+            let lw = w.lowercased()
             let range = NSRange(location: 0, length: (w as NSString).length)
-            let miss = ck.rangeOfMisspelledWord(in: w, range: range, startingAt: 0, wrap: false, language: lang).location != NSNotFound
+            let known = model.count(lw) >= 3000
+            let miss = !known && ck.rangeOfMisspelledWord(in: w, range: range, startingAt: 0, wrap: false, language: lang).location != NSNotFound
             let guesses = miss ? (ck.guesses(forWordRange: range, in: w, language: lang) ?? []) : []
+            // Autocorrect: the likeliest word given how common it is and which keys are near the ones you hit
+            let fix = allowFix && miss ? model.correction(for: lw, extra: guesses) : nil
+            // Inline prediction: the rest of the word, when one word is the clear favourite
+            let full = wantInline && !miss ? model.completion(for: lw) : nil
             let completions = showBar ? Array((ck.completions(forPartialWordRange: range, in: w, language: lang) ?? []).prefix(6)) : []
-            var fix: String? = nil
-            if allowFix, w.count >= 4, miss, let g = guesses.first,
-               editDistance(w.lowercased(), g.lowercased()) == 1, g.lowercased().first == w.lowercased().first { fix = g }
             DispatchQueue.main.async {
                 guard let self, gen == self.suggGen else { return }
                 self.fixCache = (w, fix.map { self.matchCase($0, like: w) })
+                if let full, self.inline.isEmpty, self.currentWord() == w {
+                    self.showInline(String(full.dropFirst(lw.count)))
+                }
                 guard showBar else { return }
                 var cands: [String] = []
                 if let f = self.correction(for: w) { cands.append(f) }
+                if let full { cands.append(full) }
                 cands += guesses + completions
                 var seen = Set<String>([w.lowercased()])
                 let unique = cands.map { self.matchCase($0, like: w) }.filter { seen.insert($0.lowercased()).inserted }
@@ -623,6 +737,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     private func pickSuggestion(_ i: Int) {
         guard i < barItems.count, !barItems[i].isEmpty else { return }
         keysFeedback()
+        clearInline()
         let w = currentWord()
         let proxy = textDocumentProxy
         if bar.literal && i == 0 {
@@ -641,6 +756,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     func emojiPicked(_ e: String) { insertEmoji(e) }
 
     private func insertEmoji(_ e: String) {
+        clearInline()
         textDocumentProxy.insertText(e)
         EmojiMemory.use(e)
         keysFeedback()
@@ -663,6 +779,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         } else {
             if copy { showToast("Copying needs Allow Full Access, so it was typed") }
             // insertText keeps every line break and space exactly as saved
+            clearInline()
             textDocumentProxy.insertText(c.text)
             mode = .keys
             refreshAll()
@@ -720,6 +837,45 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }
 
     func clipABC() { mode = .keys; refreshAll() }
+
+    // MARK: Export / import paste items and settings (through the clipboard, to carry them to a new install)
+
+    static let exportTag = "NOTES-PASTES-1:"
+
+    private func exportPastes() {
+        guard hasFullAccess else { showToast("Exporting needs Allow Full Access"); return }
+        var obj: [String: Any] = ["clips": clips.map { ["id": $0.id, "title": $0.title, "text": $0.text] }]
+        if let pd = try? JSONEncoder().encode(prefs), let po = try? JSONSerialization.jsonObject(with: pd) { obj["prefs"] = po }
+        guard let d = try? JSONSerialization.data(withJSONObject: obj) else { return }
+        UIPasteboard.general.string = Self.exportTag + d.base64EncodedString()
+        showToast("Copied \(clips.count) paste item\(clips.count == 1 ? "" : "s") and settings")
+    }
+
+    private func importPastes() {
+        guard hasFullAccess else { showToast("Importing needs Allow Full Access"); return }
+        guard var s = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), s.hasPrefix(Self.exportTag) else {
+            showToast("Copy an export first, then tap Import"); return
+        }
+        s.removeFirst(Self.exportTag.count)
+        guard let d = Data(base64Encoded: s), let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+            showToast("That export couldn't be read"); return
+        }
+        var added = 0
+        for c in obj["clips"] as? [[String: Any]] ?? [] {
+            guard let text = c["text"] as? String else { continue }
+            let title = c["title"] as? String ?? "Paste"
+            if clips.contains(where: { $0.title == title && $0.text == text }) { continue }
+            clips.append(SharedClip(id: c["id"] as? String ?? "k" + UUID().uuidString.prefix(12), title: title, text: text))
+            added += 1
+        }
+        saveClips()
+        if let po = obj["prefs"], let pd = try? JSONSerialization.data(withJSONObject: po), let p = try? JSONDecoder().decode(KBPrefs.self, from: pd) {
+            p.save()
+            applyPrefs(p)
+            settingsPanel.prefs = p
+        }
+        showToast(added > 0 ? "Imported \(added) paste item\(added == 1 ? "" : "s")" : "Already up to date")
+    }
     func clipBackspace(repeating: Bool) { textDocumentProxy.deleteBackward(); keysFeedback() }
 
     private func titleDone() {

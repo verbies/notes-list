@@ -125,6 +125,27 @@ struct KBTheme: Codable, Equatable {
     var popups = true
     var sound = true
     var lowercase = true
+    var autocorrect = true
+    var inline = true
+
+    init() {}
+    /// Reads older saved settings too, so adding an option never resets your theme
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let z = KBTheme.blank
+        preset = (try? c.decode(String.self, forKey: .preset)) ?? z.preset
+        keyStyle = (try? c.decode(String.self, forKey: .keyStyle)) ?? z.keyStyle
+        shape = (try? c.decode(String.self, forKey: .shape)) ?? z.shape
+        accent = (try? c.decode(String.self, forKey: .accent)) ?? z.accent
+        weight = (try? c.decode(String.self, forKey: .weight)) ?? z.weight
+        textSize = (try? c.decode(String.self, forKey: .textSize)) ?? z.textSize
+        popups = (try? c.decode(Bool.self, forKey: .popups)) ?? z.popups
+        sound = (try? c.decode(Bool.self, forKey: .sound)) ?? z.sound
+        lowercase = (try? c.decode(Bool.self, forKey: .lowercase)) ?? z.lowercase
+        autocorrect = (try? c.decode(Bool.self, forKey: .autocorrect)) ?? z.autocorrect
+        inline = (try? c.decode(Bool.self, forKey: .inline)) ?? z.inline
+    }
+    private static let blank = KBTheme()
 
     struct Preset { let id: String; let name: String; let bg: String?; let key: String?; let text: String?; let dark: Bool }
     static let presets: [Preset] = [
@@ -147,6 +168,13 @@ struct KBTheme: Codable, Equatable {
 struct KBPrefs: Codable {
     var kb = SharedKB()
     var theme = KBTheme()
+
+    init() {}
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        kb = (try? c.decode(SharedKB.self, forKey: .kb)) ?? SharedKB()
+        theme = (try? c.decode(KBTheme.self, forKey: .theme)) ?? KBTheme()
+    }
 
     static func load() -> KBPrefs {
         if let d = UserDefaults.standard.data(forKey: "kbPrefs"), let p = try? JSONDecoder().decode(KBPrefs.self, from: d) { return p }

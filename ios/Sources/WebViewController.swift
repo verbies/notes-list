@@ -69,7 +69,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 url = URL(string: UIApplication.openNotificationSettingsURLString)
             }
             if let url { UIApplication.shared.open(url) }
-        case "labels", "deleteLabel", "moveLabel", "pickLabel", "shareLabels":
+        case "labels", "deleteLabel", "moveLabel", "pickLabel", "shareLabels", "clearLabels":
             handleLabelMessage(type, body)
         default: break
         }

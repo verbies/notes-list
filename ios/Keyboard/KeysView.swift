@@ -11,16 +11,18 @@ protocol KeysViewDelegate: AnyObject {
     func keysClip()
     func keysGlobe()
     func keysTrackpad(_ steps: Int)
+    func keysTrackpadLine(_ dir: Int)
     func keysTrackpadActive(_ on: Bool)
     func keysFeedback()
-    func keysPreviousChar() -> Character?
+    /// Chance of each letter coming next in the word being typed (nil at the start of a word)
+    func keysLetterPriors() -> [Character: Double]?
 }
 
 /// The letter / number keys, handled the way the system keyboard handles them:
 /// - a key types when your finger lifts, so you can slide to the right key
 /// - when the next finger lands, every key still held is typed at once, in the order pressed (fast two-thumb typing)
-/// - the nearest key wins, gaps included, and a tap on the line between two letters leans toward
-///   the letter that more often follows the previous one in English
+/// - every letter has an invisible target that grows when that letter is likely to come next in
+///   the word you're typing and shrinks when it isn't; the keys you see never move or change size
 /// - hold delete to repeat, hold space to move the cursor, hold a letter for accents,
 ///   hold 123 for the switch-keyboard button
 final class KeysView: UIView {
@@ -56,6 +58,7 @@ final class KeysView: UIView {
         var repCount = 0
         var trackpad = false
         var lastX: CGFloat = 0
+        var lastY: CGFloat = 0
         var accent = false
         var globe = false
         var done = false
@@ -155,30 +158,33 @@ final class KeysView: UIView {
 
     // MARK: Which key did the finger mean?
 
+    /// Like the system keyboard (Kocienda's "undisplayed hit regions"): first the nearest key in the row,
+    /// gaps included. If that's a letter, nearby letters compete: how close the touch is to each key's
+    /// centre, times how likely that letter is to come next in the word. Near a key's centre it always
+    /// wins; on the line between two keys, the likelier letter does. Targets reset with each new word.
     private func keyIndex(at pt: CGPoint) -> Int? {
         guard !keys.isEmpty else { return nil }
         let rowH = metrics.keyH + metrics.gapV
         let r = max(0, min(3, Int(floor((pt.y - top + metrics.gapV / 2) / rowH))))
-        var best: Int?, bestD = CGFloat.greatestFiniteMagnitude, second: Int?, secondD = CGFloat.greatestFiniteMagnitude
+        var best: Int?, bestD = CGFloat.greatestFiniteMagnitude
         for (i, k) in keys.enumerated() where k.row == r {
             let d = pt.x < k.frame.minX ? k.frame.minX - pt.x : pt.x > k.frame.maxX ? pt.x - k.frame.maxX : 0
             let score = d * 1000 + abs(pt.x - k.frame.midX)
-            if score < bestD { second = best; secondD = bestD; bestD = score; best = i }
-            else if score < secondD { secondD = score; second = i }
+            if score < bestD { bestD = score; best = i }
         }
-        // Near the line between two letters: lean toward the likelier next letter
-        if let b = best, let s = second, layer_ == .letters,
-           case .char(let cb) = keys[b].kind, case .char(let cs) = keys[s].kind,
-           abs(keys[s].frame.midX - keys[b].frame.midX) < metrics.pitch * 1.2,
-           let prev = delegate?.keysPreviousChar() {
-            let kb = keys[b].frame
-            let edge = min(abs(pt.x - kb.minX), abs(pt.x - kb.maxX))
-            let inside = pt.x >= kb.minX && pt.x <= kb.maxX
-            if !inside || edge < kb.width * 0.2 {
-                if Bigrams.weight(prev, cs) > Bigrams.weight(prev, cb) * 2.5 { return s }
-            }
+        guard let b = best, layer_ == .letters, isChar(b), let priors = delegate?.keysLetterPriors() else { return best }
+        let sx = metrics.pitch * 0.38, sy = rowH * 0.38
+        var win = b, winS = -1.0
+        for (i, k) in keys.enumerated() {
+            guard case .char(let s) = k.kind, let c = s.first else { continue }
+            let dx = Double(pt.x - k.frame.midX), dy = Double(pt.y - k.frame.midY)
+            if abs(dx) > Double(metrics.pitch) * 1.6 || abs(dy) > Double(rowH) * 1.3 { continue }
+            let near = exp(-(dx * dx) / (2 * Double(sx * sx)) - (dy * dy) / (2 * Double(sy * sy)))
+            let likely = min(4.0, max(0.5, 0.5 + 0.5 * 26 * (priors[c] ?? 0)))
+            let sc = near * likely
+            if sc > winS { winS = sc; win = i }
         }
-        return best
+        return win
     }
 
     // MARK: Touches
@@ -230,7 +236,8 @@ final class KeysView: UIView {
         case .space:
             paint(tr.key, pressed: true)
             tr.lastX = touch.location(in: self).x
-            tr.lp = Timer.scheduledTimer(withTimeInterval: 0.42, repeats: false) { [weak self, weak tr] _ in
+            tr.lastY = touch.location(in: self).y
+            tr.lp = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: false) { [weak self, weak tr] _ in
                 guard let self, let tr, !tr.done else { return }
                 tr.trackpad = true
                 self.paint(tr.key, pressed: false)
@@ -281,9 +288,15 @@ final class KeysView: UIView {
             } else if tr.globe {
                 globePop.highlight(globePop.frame.insetBy(dx: -10, dy: -10).contains(pt))
             } else if tr.trackpad {
-                let step: CGFloat = 8
+                // Hold space and slide: the cursor follows, a character every 7 pt, a line every 22 pt
+                let step: CGFloat = 7
                 let n = Int((pt.x - tr.lastX) / step)
                 if n != 0 { tr.lastX += CGFloat(n) * step; delegate?.keysTrackpad(n) }
+                let lines = Int((pt.y - tr.lastY) / 22)
+                if lines != 0 {
+                    tr.lastY += CGFloat(lines) * 22
+                    for _ in 0..<abs(lines) { delegate?.keysTrackpadLine(lines > 0 ? 1 : -1) }
+                }
             } else if case .char = keys[tr.key].kind, let j = keyIndex(at: pt), j != tr.key, case .char(let s) = keys[j].kind {
                 if !palette.popups { paint(tr.key, pressed: false); paint(j, pressed: true) }
                 tr.key = j
@@ -392,24 +405,5 @@ final class GlobePopup: UIView {
         backgroundColor = on ? palette.blue : palette.popup
         icon.tintColor = on ? .white : palette.text
         label.textColor = on ? .white : palette.text
-    }
-}
-
-/// How often one letter follows another in English, used only to settle taps on the line between two keys
-enum Bigrams {
-    private static let common: [String: Double] = {
-        // Frequent English letter pairs (per 1,000 pairs, rounded)
-        let list = "th 27 he 23 in 20 er 18 an 16 re 14 nd 13 on 13 en 12 at 12 ou 11 ed 11 ha 11 to 11 or 10 it 10 is 10 hi 10 es 10 ng 9 st 9 ar 9 te 9 se 8 nt 8 ve 8 al 8 le 8 ea 7 ti 7 me 7 of 7 sa 6 ro 6 ri 6 de 6 co 6 ne 6 li 6 ra 6 ce 6 io 6 ic 6 ma 5 ll 5 be 5 ch 5 si 5 ur 5 om 5 la 5 el 5 ta 5 di 5 ec 5 ss 4 et 4 ns 4 ow 4 no 4 ca 4 ge 4 us 4 we 4 ac 4 ut 4 so 4 ad 4 wa 4 ho 4 as 4 ee 4 oo 4 lo 4 il 4 ol 4 pe 4 ot 4 ct 4 ie 4 mo 4 un 4 fo 3 wh 3 sh 3 ld 3 tr 3 pr 3 yo 3 ay 3 ly 3 ke 3 ki 3 ok 3 ck 3 ex 3 ue 3 id 3 im 3 ip 3 op 3 pl 3 po 3 ry 3 rt 3 rs 3 qu 3 ab 3 ag 3 bo 3 bu 3 da 3 do 3 em 3 ev 3 fe 3 fi 3 fr 3 ga 3 go 3 gr 3 ir 3 iv 3 na 3 ni 3 nc 3 oc 3 od 3 og 3 os 3 pa 3 pi 3 rd 3 ru 3 sp 3 su 3 tt 3 ty 3 ul 3 um 3 up 3 vi 3 wi 3 ye 3"
-        var m: [String: Double] = [:]
-        let parts = list.split(separator: " ")
-        var i = 0
-        while i + 1 < parts.count { m[String(parts[i])] = Double(parts[i + 1]) ?? 1; i += 2 }
-        return m
-    }()
-
-    static func weight(_ prev: Character, _ next: String) -> Double {
-        let p = String(prev).lowercased()
-        guard p.count == 1, let c = p.first, c.isLetter else { return 1 }
-        return common[p + next.lowercased()] ?? 0.6
     }
 }
