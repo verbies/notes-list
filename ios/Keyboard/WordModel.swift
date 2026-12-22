@@ -58,6 +58,7 @@ final class WordModel {
         }
         // Word lengths are counted in letters; a word list entry with any other character would break that
         loadPairs()
+        countLetters()
         if let purl = Bundle.main.url(forResource: "protected", withExtension: "txt"),
            let ptext = try? String(contentsOf: purl, encoding: .utf8) {
             for raw in ptext.split(separator: "\n") {
@@ -124,32 +125,75 @@ final class WordModel {
 
     // MARK: Next letter, for the invisible key targets
 
-    private var lastPrefix = ""
+    private var lastPrefix = "", lastPrev: String?
     private var lastProbs: [Character: Double]?
+    /// How often each letter starts a word, and how often each letter follows the two before it (26 = start of word)
+    private var firstLetter = [Double](repeating: 0, count: 26)
+    private var trigram = [Float](repeating: 0, count: 27 * 27 * 26)
 
-    /// Chance of each letter coming next after `prefix` (the letters typed so far in this word).
-    /// nil when there's nothing to go on: at the start of a word, or after a typo no word continues.
-    func nextLetter(after prefix: String) -> [Character: Double]? {
-        guard ready, !prefix.isEmpty else { return nil }
-        if prefix == lastPrefix { return lastProbs }
-        var acc = [Double](repeating: 0, count: 27)
+    private func countLetters() {
+        for i in words.indices {
+            let c = counts[i], s = Int(offsets[i]), e = Int(offsets[i + 1])
+            var a = 26, b = 26
+            for k in s..<e {
+                let x = Int(bytes[k])
+                guard x < 26 else { continue }
+                if b == 26 { firstLetter[x] += c }
+                // Square root, so patterns in rarer words and names count too
+                trigram[(a * 27 + b) * 26 + x] += Float(c.squareRoot())
+                a = b; b = x
+            }
+        }
+    }
+
+    /// Chance of each letter coming next after `prefix` (the letters typed so far in this word) and the word before it.
+    /// At the start of a word that's which letters start words, leaning to words that usually follow `prev`.
+    /// After a typo or in a name no word continues, so it falls back on which letters usually follow each other.
+    func nextLetter(after prefix: String, prev: String? = nil) -> [Character: Double]? {
+        guard ready else { return nil }
+        if prefix == lastPrefix && prev == lastPrev && lastProbs != nil { return lastProbs }
+        var acc = [Double](repeating: 0, count: 26)
         var sum = 0.0
         let n = prefix.utf8.count
-        for i in range(prefix: prefix) {
-            let s = Int(offsets[i])
-            guard Int(offsets[i + 1]) - s > n else { continue }
-            let c = Int(bytes[s + n])
-            guard c < 26 else { continue }
-            acc[c] += counts[i]
-            sum += counts[i]
+        if prefix.isEmpty {
+            let t = max(1, firstLetter.reduce(0, +))
+            for i in 0..<26 { acc[i] = firstLetter[i] / t }
+        } else {
+            for i in range(prefix: prefix) {
+                let s = Int(offsets[i])
+                guard Int(offsets[i + 1]) - s > n else { continue }
+                let c = Int(bytes[s + n])
+                guard c < 26 else { continue }
+                acc[c] += counts[i]
+                sum += counts[i]
+            }
+            if sum > 0 { for i in 0..<26 { acc[i] /= sum } }
         }
-        var r: [Character: Double]?
-        if sum > 0 {
-            r = [:]
-            for i in 0..<26 where acc[i] > 0 { r![KeyGrid.letter(i)] = acc[i] / sum }
+        // Words that usually follow the last one count extra
+        if let prev, let pi = index(of: prev), pairStart.count > pi + 1 {
+            var f = [Double](repeating: 0, count: 26), t = 0.0
+            for k in pairStart[pi]..<pairStart[pi + 1] {
+                let w = Int(pairNext[k]), s = Int(offsets[w])
+                guard Int(offsets[w + 1]) - s > n, n == 0 || words[w].hasPrefix(prefix) else { continue }
+                let c = Int(bytes[s + n])
+                if c < 26 { f[c] += Double(pairProb[k]); t += Double(pairProb[k]) }
+            }
+            if t > 0 {
+                let lean = min(0.6, t * (n == 0 ? 1 : 3))
+                for i in 0..<26 { acc[i] = acc[i] * (1 - lean) + f[i] / t * lean }
+            }
         }
-        lastPrefix = prefix
-        lastProbs = r
+        if !prefix.isEmpty {
+            let l = prefix.utf8.suffix(2).map { $0 >= 97 && $0 <= 122 ? Int($0) - 97 : 26 }
+            let at = ((l.count == 2 ? l[0] : 26) * 27 + l[l.count - 1]) * 26
+            let t = trigram[at..<(at + 26)].reduce(0, +)
+            let share = sum > 0 ? 0.12 : 1.0
+            if t > 0 { for i in 0..<26 { acc[i] = acc[i] * (1 - share) + Double(trigram[at + i] / t) * share } }
+            else if sum == 0 { lastPrefix = prefix; lastPrev = prev; lastProbs = nil; return nil }
+        }
+        var r: [Character: Double] = [:]
+        for i in 0..<26 where acc[i] > 0 { r[KeyGrid.letter(i)] = acc[i] }
+        lastPrefix = prefix; lastPrev = prev; lastProbs = r
         return r
     }
 

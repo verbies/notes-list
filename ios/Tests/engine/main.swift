@@ -66,7 +66,7 @@ func run(_ mode: Mode, sigma: Double, seed: UInt64, verbose: Bool = false) -> (k
                 case .nearest: k = TapResolver.letter(x: x, y: y, priors: nil)
                 case .old: k = oldLetter(x: x, y: y, priors: m.nextLetter(after: pre))
                 case .oldStale: k = oldLetter(x: x, y: y, priors: m.nextLetter(after: String(pre.dropLast())))
-                case .new: k = TapResolver.letter(x: x, y: y, priors: m.nextLetter(after: pre))
+                case .new: k = TapResolver.letter(x: x, y: y, priors: m.nextLetter(after: pre, prev: prev))
                 }
                 keys += 1
                 if k != ch { wrongKeys += 1; if abs(x - c.x) < 0.42 && abs(y - c.y) < 0.4 { stolen += 1 } }
@@ -83,6 +83,25 @@ func run(_ mode: Mode, sigma: Double, seed: UInt64, verbose: Bool = false) -> (k
         }
     } }
     return (100 * Double(wrongKeys) / Double(keys), 100 * Double(stolen) / Double(keys), 100 * Double(wrongRaw) / Double(words), 100 * Double(wrongFinal) / Double(words), worst)
+}
+// Names and slang: nothing here may be pushed toward ordinary words
+func odd(_ sigma: Double) -> Double {
+    rng = RNG(s: 5); var n = 0, bad = 0
+    for _ in 0..<40 { for w in ["verbies","kubectl","jaylon","wagwan","skibidi","rizz","depop","zaid","xoxo","delulu","kaylee","yeezy","nguyen","siobhan","qwest","mochi"] {
+        var pre = ""
+        for ch in w { let c = KeyGrid.center(ch)!
+            let k = TapResolver.letter(x: c.x + gauss() * sigma, y: c.y + gauss() * sigma, priors: m.nextLetter(after: pre)); n += 1
+            if k != ch { bad += 1 }; pre.append(k) }
+    } }
+    return 100 * Double(bad) / Double(n)
+}
+if CommandLine.arguments.contains("-sweep") {
+    for an in [0.24, 0.28, 0.32, 0.36] { for sg in [0.26, 0.31, 0.36] { for (lo, hi) in [(0.4, 2.5), (0.25, 4.0), (0.12, 6.0), (0.05, 8.0)] {
+        TapResolver.anchorX = an; TapResolver.anchorY = an; TapResolver.sigma = sg; TapResolver.least = lo; TapResolver.most = hi
+        let r = [0.2, 0.26].map { run(.new, sigma: $0, seed: 4242) }
+        print(String(format: "SWEEP anchor %.2f sigma %.2f odds %.2f-%.1f | .20: letters %.2f stolen %.2f final %.1f | .26: letters %.2f stolen %.2f final %.1f | names .20 %.2f .26 %.2f", an, sg, lo, hi, r[0].key, r[0].stolen, r[0].fixed, r[1].key, r[1].stolen, r[1].fixed, odd(0.2), odd(0.26)))
+    } } }
+    exit(0)
 }
 for sg in [0.18, 0.22, 0.26, 0.30] {
     print("scatter \(sg) of a key")

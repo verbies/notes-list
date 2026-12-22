@@ -43,8 +43,9 @@ enum KeyGrid {
 
 enum TapResolver {
     /// Inside this much of a key (in key units from its centre) the tap is always that key. The drawn key reaches 0.42.
-    static let anchorX = 0.36, anchorY = 0.36
-    static let sigma = 0.36
+    static var anchorX = 0.36, anchorY = 0.36
+    static var sigma = 0.36
+    static var least = 0.4, most = 2.5       // how far the next-letter odds can push
 
     /// Which letter a tap means. `priors`: how likely each letter is to come next, if known.
     static func letter(x: Double, y: Double, priors: [Character: Double]?) -> Character {
@@ -59,8 +60,8 @@ enum TapResolver {
             let k = KeyGrid.centers[i]
             let dx = x - k.x, dy = y - k.y
             if abs(dx) > 0.75 || abs(dy) > 0.75 { continue }
-            // Between 0.4x and 2.5x: enough to tip a tap on the line, never enough to steal a real one
-            let odds = max(0.4, min(2.5, (priors[KeyGrid.letter(i)] ?? 0) * 26 * 0.5))
+            // Enough to tip a tap near the line, never enough to steal one from inside a key
+            let odds = max(least, min(most, (priors[KeyGrid.letter(i)] ?? 0) * 26 * 0.5))
             let s = -(dx * dx + dy * dy) / (2 * sigma * sigma) + log(odds)
             if s > bestScore { bestScore = s; best = i }
         }

@@ -48,7 +48,7 @@ private final class RawTouches: UIGestureRecognizer {
     }
     override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent) { keys?.down(t, raw: true) }
     override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent) { keys?.move(t, e) }
-    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent) { keys?.up(t) }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent) { keys?.up(t, e) }
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent) { keys?.cancel(t) }
     override func canPrevent(_ g: UIGestureRecognizer) -> Bool { false }
     override func canBePrevented(by g: UIGestureRecognizer) -> Bool { false }
@@ -120,6 +120,7 @@ final class KeysView: UIView {
         var slid = false                 // left the key it landed on
         var path: [CGPoint] = []
         var swipe = false
+        var leftFast = false             // more than a key away within half a second: a slide
         var mod: KeyKind?                // started on shift or 123
         var modLayer: Layer?             // the layer to go back to
         var chorded = false              // another key was touched while it was held
@@ -329,7 +330,7 @@ final class KeysView: UIView {
     }
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) {
         let mine = t.filter { rawSeen.remove(ObjectIdentifier($0)) == nil }
-        if !mine.isEmpty { up(mine) }
+        if !mine.isEmpty { up(mine, e) }
     }
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) {
         // The view's copy of a touch can be cancelled while the finger is still down and still being read above
@@ -513,9 +514,9 @@ final class KeysView: UIView {
                 press(tr)
                 scheduleAccents(tr, s)
             case .char:
-                for c in event?.coalescedTouches(for: t) ?? [t] { tr.path.append(c.location(in: self)) }
+                follow(tr, t, event)
                 // A quick move across more than a key is slide to type
-                if swipeOn, layer_ == .letters, tr.key.row < 3, tr.tap != nil, moved > metrics.pitch * 1.25, now - tr.start < 0.5,
+                if swipeOn, layer_ == .letters, tr.key.row < 3, tr.tap != nil, tr.leftFast,
                    !tracks.values.contains(where: { $0 !== tr && !$0.done }) {
                     tr.swipe = true
                     tr.lp?.invalidate()
@@ -538,6 +539,16 @@ final class KeysView: UIView {
         }
     }
 
+    /// Adds everything the screen saw since the last update. When the phone is busy several moves arrive as one,
+    /// so whether this is a slide is judged from each of them, by when it really happened.
+    private func follow(_ tr: Track, _ t: UITouch, _ event: UIEvent?) {
+        for c in event?.coalescedTouches(for: t) ?? [t] {
+            let p = c.location(in: self)
+            tr.path.append(p)
+            if !tr.leftFast, c.timestamp - tr.start < 0.5, hypot(p.x - tr.origin.x, p.y - tr.origin.y) > metrics.pitch * 1.25 { tr.leftFast = true }
+        }
+    }
+
     /// Cursor movement: precise when slow, faster the quicker you move
     private func pad(_ tr: Track, _ pt: CGPoint, _ now: TimeInterval) {
         let dx = pt.x - tr.last.x, dt = max(0.004, now - tr.padTime)
@@ -555,7 +566,7 @@ final class KeysView: UIView {
         }
     }
 
-    fileprivate func up(_ touches: Set<UITouch>) {
+    fileprivate func up(_ touches: Set<UITouch>, _ event: UIEvent?) {
         for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             guard let tr = tracks.removeValue(forKey: ObjectIdentifier(t)) else { continue }
             tr.stop()
@@ -564,13 +575,16 @@ final class KeysView: UIView {
             tr.end = t.timestamp
             if tr.isMod { endMod(tr); continue }
             if tr.swipe {
-                tr.path.append(pt)
+                follow(tr, t, event)
                 endSwipe(tr)
                 continue
             }
-            if case .char = tr.key.kind, swipeOn, layer_ == .letters, tr.tap != nil, !tr.accent, !tr.slid, tr.held < 0.5,
-               hypot(pt.x - tr.origin.x, pt.y - tr.origin.y) > metrics.pitch * 1.25 {
-                tr.path.append(pt)
+            if case .char = tr.key.kind { follow(tr, t, event) }
+            #if HARNESS
+            Self.lastPath += " tap(\(tr.path.count) pts, \(String(format: "%.2f", tr.held))s)"
+            #endif
+            if case .char = tr.key.kind, swipeOn, layer_ == .letters, tr.key.row < 3, tr.tap != nil, !tr.accent, !tr.slid, tr.leftFast,
+               !tracks.values.contains(where: { !$0.done }) {
                 endSwipe(tr)
                 finish(tr)
                 continue

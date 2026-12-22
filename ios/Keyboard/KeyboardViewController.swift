@@ -445,7 +445,8 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     private var priorCache: [Character: Double]?
     private func computePriors() -> [Character: Double]? {
         let w = entry == .none ? currentWord() : Self.trailingWord(entryText)
-        return WordModel.shared.nextLetter(after: w.lowercased().replacingOccurrences(of: "’", with: "'"))
+        return WordModel.shared.nextLetter(after: w.lowercased().replacingOccurrences(of: "’", with: "'"),
+                                           prev: entry == .none ? previousWord() : nil)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -614,6 +615,8 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     func keysSwipe(_ path: [(x: Double, y: Double)]) {
         let inEntry = entry != .none
+        // Sliding after tapping a word finishes that word, like space does
+        if !inEntry && lastSwipe == nil && !currentWord().isEmpty { autocorrectWord() }
         let before = inEntry ? entryText : contextBefore()
         var prev = Self.trailingWord(before).lowercased()
         if prev.isEmpty { prev = previousWord() ?? "" }
