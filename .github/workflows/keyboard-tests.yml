@@ -2,9 +2,7 @@ name: Keyboard tests
 
 # Types on the keyboard's logic with a simulated typist. Doesn't build or release anything.
 on:
-  workflow_dispatch:
-  push:
-    branches: [kb-engine]
+  workflow_dispatch:      # started by hand only: macOS minutes are expensive
 
 jobs:
   engine:
