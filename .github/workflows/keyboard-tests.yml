@@ -34,10 +34,16 @@ jobs:
           id=$(xcrun simctl list devices available | grep -i 'iphone duo' | grep -oE '[0-9A-F-]{36}' | head -1)
           [ -z "$id" ] && id=$(xcrun simctl list devices available | grep -E 'iPhone' | grep -oE '[0-9A-F-]{36}' | tail -1)
           echo "device $id"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcodebuild build-for-testing -project KeyboardTests.xcodeproj -scheme Harness -destination "id=$id" -derivedDataPath dd > build.log 2>&1 || { grep -E 'error:' build.log | sort -u; tail -20 build.log; exit 1; }
+          xcrun simctl boot "$id" || true
+          xcrun simctl bootstatus "$id" -b >/dev/null
+          xcrun simctl install "$id" "$(ls -d dd/Build/Products/*/Harness.app)"
           set +e
-          xcodebuild test -project KeyboardTests.xcodeproj -scheme Harness -destination "id=$id" -resultBundlePath res.xcresult > test.log 2>&1
+          only=""; [ -f only.txt ] && only=$(cat only.txt)
+          xcodebuild test-without-building -project KeyboardTests.xcodeproj -scheme Harness -destination "id=$id" -derivedDataPath dd -parallel-testing-enabled NO $only -resultBundlePath res.xcresult > test.log 2>&1
           code=$?
-          grep -E 'error:|RESULT |Test Case.*(passed|failed)|TEST (SUCC|FAIL)|crash' test.log | sort -u | head -120
+          grep -E 'error:|RESULT |Test Case.*(passed|failed)|TEST (SUCC|FAIL)|crash' test.log | sort -u | head -400
           [ $code -ne 0 ] && tail -30 test.log
           xcrun xcresulttool export attachments --path res.xcresult --output-path shots || true
           for f in shots/*.png; do

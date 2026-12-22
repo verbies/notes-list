@@ -1732,7 +1732,7 @@ apostles 784
 apostolic 168
 apostrophe 201
 apothecary 350
-app 3218
+app 90000
 appa 473
 appalachian 204
 appalled 888

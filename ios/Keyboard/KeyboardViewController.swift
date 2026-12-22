@@ -79,6 +79,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         entryBar.onSave = { [weak self] in self?.saveEntry() }
         settingsPanel.onBack = { [weak self] in self?.mode = .clips; self?.refreshAll() }
         settingsPanel.onChange = { [weak self] p in self?.applyPrefs(p) }
+        settingsPanel.onReport = { [weak self] in self?.copyReport() }
         settingsPanel.onExport = { [weak self] in self?.exportPastes() }
         settingsPanel.onImport = { [weak self] in self?.importPastes() }
 
@@ -120,6 +121,28 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+        #if EXT
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
+            // The test app can't see inside the real keyboard, so the keyboard types out where its keys are
+            var m: [String: [Double]] = [:]
+            for d in keysView.keys {
+                let f = keysView.convert(d.frame, to: view)
+                if case .char(let s) = d.kind { m[s] = [f.midX, f.midY] } else if d.kind == .space { m["space"] = [f.midX, f.midY] }
+            }
+            m["view"] = [view.bounds.width, view.bounds.height]
+            var up: [String] = []
+            var v: UIView? = keysView
+            while let c = v { up.append("\(type(of: c)) multi=\(c.isMultipleTouchEnabled) excl=\(c.isExclusiveTouch) [\((c.gestureRecognizers ?? []).map { "\(type(of: $0)) began=\($0.delaysTouchesBegan) ended=\($0.delaysTouchesEnded) cancels=\($0.cancelsTouchesInView) \(($0 as? UITapGestureRecognizer).map { "taps\($0.numberOfTapsRequired) touches\($0.numberOfTouchesRequired)" } ?? ($0 as? UIPanGestureRecognizer).map { "min\($0.minimumNumberOfTouches) max\($0.maximumNumberOfTouches)" } ?? "") on=\($0.isEnabled)" }.joined(separator: ", "))]"); v = c.superview }
+            let j = (try? JSONSerialization.data(withJSONObject: m)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            textDocumentProxy.insertText("<MAP>\(j)<UP>\(up.joined(separator: " > "))<END>")
+            TouchLog.clear()
+            Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                guard let self, let l = TouchLog.entries.last, CACurrentMediaTime() - l.at > 2 else { return }
+                self.textDocumentProxy.insertText("<LOG>" + TouchLog.text() + "<END>")
+                TouchLog.clear()
+            }
+        }
+        #endif
         keysView.undelaySystemTouches()
         writeStatus()
     }
@@ -613,16 +636,16 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         afterEdit()
     }
 
-    func keysSwipe(_ path: [(x: Double, y: Double)]) {
+    func keysSwipe(_ path: [(x: Double, y: Double)]) -> Bool {
         let inEntry = entry != .none
-        // Sliding after tapping a word finishes that word, like space does
-        if !inEntry && lastSwipe == nil && !currentWord().isEmpty { autocorrectWord() }
-        let before = inEntry ? entryText : contextBefore()
+        var before = inEntry ? entryText : contextBefore()
         var prev = Self.trailingWord(before).lowercased()
         if prev.isEmpty { prev = previousWord() ?? "" }
         let found = WordModel.shared.decodeSwipe(path, prev: prev.isEmpty ? nil : prev, limit: 5)
             .filter { !WordModel.blocked.contains($0) }
-        guard !found.isEmpty else { return }
+        guard !found.isEmpty else { return false }
+        // Sliding after tapping a word finishes that word, like space does
+        if !inEntry && lastSwipe == nil && !currentWord().isEmpty { autocorrectWord(); before = contextBefore() }
         let needsSpace = before.last.map { !$0.isWhitespace && !"([{“‘\"'—-/@#".contains($0) } ?? false
         let cased = found.map { w -> String in
             var c = w == "i" ? "I" : w.hasPrefix("i'") ? "I" + w.dropFirst() : (WordModel.shared.properCase[w] ?? w)
@@ -633,7 +656,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         if inEntry {
             entryText += (needsSpace ? " " : "") + cased[0]
             updateEntry()
-            return
+            return true
         }
         lastCorrection = nil
         autoSpace = false
@@ -641,6 +664,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         lastSwipe = Swiped(word: cased[0], leadingSpace: needsSpace, others: Array(cased.dropFirst()))
         wordTaps = []
         afterEdit()
+        return true
     }
 
     private var shiftHeld = false
@@ -661,7 +685,15 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         keysView.repaint()
     }
 
-    func keysAfterSpace() -> Bool { (entry == .none ? contextBefore() : entryText).last == " " }
+    func keysSpaceChance() -> Double {
+        let t = entry == .none ? contextBefore() : entryText
+        let w = Self.trailingWord(t)
+        if w.isEmpty {
+            if t.last == " " { return -1 }
+            return t.isEmpty || t.last == "\n" ? 0.02 : 0.8        // after a comma, a number...
+        }
+        return WordModel.shared.endChance(w.lowercased().replacingOccurrences(of: "’", with: "'"))
+    }
 
     func keysShiftUp(chorded: Bool) {
         shiftHeld = false
@@ -1141,6 +1173,15 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     // MARK: Export / import paste items and settings (through the clipboard, to carry them to a new install)
 
     static let exportTag = "NOTES-PASTES-1:"
+
+    /// For finding out why a letter went missing: where every touch landed and what was typed for it
+    private func copyReport() {
+        guard hasFullAccess else { showToast("Copying needs Allow Full Access"); return }
+        let v = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        let keys = keysView.keys.map { "\($0.kind)@\(Int($0.frame.midX)),\(Int($0.frame.midY))" }.joined(separator: " ")
+        UIPasteboard.general.string = "NOTES KEYBOARD REPORT build \(v)\nkeys \(keys)\ntouches \(TouchLog.text())"
+        showToast("Copied. Paste it in a message to Claude")
+    }
 
     private func exportPastes() {
         guard hasFullAccess else { showToast("Exporting needs Allow Full Access"); return }

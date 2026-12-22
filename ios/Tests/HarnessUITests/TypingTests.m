@@ -101,9 +101,89 @@
     [self inApp:s every:@"0.075" hold:@"0.11" scatter:@"0.18" want:w named:@"13 a second, sloppy"];
     [self inApp:s every:@"0.075" hold:@"0.11" scatter:@"0.22" want:w allow:1 named:@"13 a second, very sloppy"];
 }
+- (void)testFastThumbs {
+    NSString *s = @"this is me typing fast on the notes app and i need every letter to show up when i go this fast because my thumbs never stop moving ";
+    NSString *w = @"This is me typing fast on the notes app and I need every letter to show up when I go this fast because my thumbs never stop moving ";
+    int k = 0;
+    for (NSString *e in @[@"0.14", @"0.11", @"0.09"]) for (NSString *seed in @[@"-11", @"-29"]) {
+        [self inApp:s every:e hold:seed scatter:@"0" want:w named:[NSString stringWithFormat:@"fast thumbs %@s apart, take %d", e, k++ % 2 + 1]];
+        if (k == 6) { NSString *l = self.app.staticTexts[@"log"].label; for (NSUInteger i = 0; i < MIN(l.length, 7000); i += 700) NSLog(@"RESULT TRACE thumblog #%02d %@", (int)(i / 700), [l substringWithRange:NSMakeRange(i, MIN(700, l.length - i))]); }
+    }
+}
 - (void)testSlidingInApp {
     [self inApp:@"thanks for your help today i really think this is the best keyboard" every:@"0" hold:@"0" scatter:@"0"
         want:@"Thanks for your help today I really think this is the best keyboard" named:@"slide to type, whole sentence"];
+}
+/// The installed keyboard, in its own process, with real touches that overlap
+- (void)realKeyboard:(int)variant every:(double)every hold:(double)hold {
+    [self.app terminate];
+    self.app = [XCUIApplication new];
+    self.app.launchEnvironment = @{@"REAL": [NSString stringWithFormat:@"%d", variant]};
+    [self.app launch];
+    NSString *t = @"";
+    for (int i = 0; i < 40 && ![t containsString:@"<END>"]; i++) t = [self text];
+    if (![t containsString:@"<UP>"]) { [self shot:@"real-none"]; NSLog(@"RESULT TRACE real keyboard didn't open. modes: %@ text: %@", self.app.staticTexts[@"map"].value, t); return; }
+    NSString *json = [[t componentsSeparatedByString:@"<UP>"][0] componentsSeparatedByString:@"<MAP>"][1];
+    self.map = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    NSArray *kf = [self.app.staticTexts[@"log"].label componentsSeparatedByString:@" "];
+    if (kf.count == 4) {
+        double ox = [kf[0] doubleValue] + ([kf[2] doubleValue] - [self.map[@"view"][0] doubleValue]) / 2, oy = [kf[1] doubleValue];
+        NSMutableDictionary *m = [NSMutableDictionary new];
+        for (NSString *k in self.map) m[k] = @[@([self.map[k][0] doubleValue] + ox), @([self.map[k][1] doubleValue] + oy)];
+        NSLog(@"RESULT TRACE real frame %@ view %@ q %@ space %@", kf, self.map[@"view"], m[@"q"], m[@"space"]);
+        self.map = m;
+    }
+    if (every > 0.19) { NSString *u = [[t componentsSeparatedByString:@"<UP>"][1] componentsSeparatedByString:@"<END>"][0]; for (NSUInteger i = 0; i < u.length; i += 700) NSLog(@"RESULT TRACE realviews #%02d %@", (int)(i / 700), [u substringWithRange:NSMakeRange(i, MIN(700, u.length - i))]); }
+    [self shot:@"real"];
+    NSUInteger from = t.length;
+    NSString *s = @"this is me typing fast on the notes app ";
+    XCSynthesizedEventRecord *r = [self record];
+    double at = 0.05;
+    for (NSUInteger i = 0; i < s.length; i++) {
+        NSString *c = [s substringWithRange:NSMakeRange(i, 1)];
+        XCPointerEventPath *f = [self down:[self at:[c isEqual:@" "] ? @"space" : c] at:at];
+        [f liftUpAtOffset:at + hold]; [r addPointerEventPath:f];
+        at += every;
+    }
+    [self play:r];
+    for (int i = 0; i < 24 && ![t containsString:@"<LOG>"]; i++) t = [self text];
+    NSArray *p = [[t substringFromIndex:MIN(from, t.length)] componentsSeparatedByString:@"<LOG>"];
+    NSLog(@"RESULT TRACE real variant %d every %.3f hold %.3f got: %@", variant, every, hold, p[0]);
+    if (every > 0.19) { XCTAssertEqualObjects(p[0], @"This is me typing fast on the notes app "); NSLog(@"RESULT %@ | installed keyboard, real taps", [p[0] isEqual:@"This is me typing fast on the notes app "] ? @"PASS" : @"FAIL"); }
+    if (p.count > 1 && ![p[0] isEqual:@"This is me typing fast on the notes app "]) { NSString *l = p[1]; for (NSUInteger i = 0; i < l.length; i += 700) NSLog(@"RESULT TRACE reallog %d %.3f #%02d %@", variant, every, (int)(i / 700), [l substringWithRange:NSMakeRange(i, MIN(700, l.length - i))]); }
+}
+- (BOOL)tapIn:(XCUIApplication *)a labels:(NSArray *)ls {
+    for (int s = 0; s < 6; s++) {
+        for (NSString *l in ls) {
+            NSPredicate *p = [NSPredicate predicateWithFormat:@"label BEGINSWITH[c] %@ OR identifier ==[c] %@", l, l];
+            XCUIElementQuery *c = [a.cells matchingPredicate:p];
+            [c.firstMatch waitForExistenceWithTimeout:1.5];
+            for (XCUIElement *e in c.allElementsBoundByIndex) if (e.isHittable) { [e tap]; [NSThread sleepForTimeInterval:1]; return YES; }
+            for (XCUIElement *e in [a.buttons matchingPredicate:p].allElementsBoundByIndex) if (e.isHittable) { [e tap]; [NSThread sleepForTimeInterval:1]; return YES; }
+            for (XCUIElement *e in [a.staticTexts matchingPredicate:p].allElementsBoundByIndex) if (e.isHittable) { [e tap]; [NSThread sleepForTimeInterval:1]; return YES; }
+        }
+        [a swipeUp];
+    }
+    NSLog(@"RESULT TRACE settings: no %@", ls);
+    NSString *d = a.debugDescription;
+    for (NSUInteger i = 0; i < MIN(d.length, 9000); i += 800) NSLog(@"RESULT TRACE tree %02d %@", (int)(i / 800), [[d substringWithRange:NSMakeRange(i, MIN(800, d.length - i))] stringByReplacingOccurrencesOfString:@"\n" withString:@" / "]);
+    return NO;
+}
+/// Settings > General > Keyboard > Keyboards > Add New Keyboard, like a person would
+- (void)turnOnKeyboard {
+    XCUIApplication *st = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.Preferences"];
+    [st launch];
+    BOOL ok = [self tapIn:st labels:@[@"General"]] && [self tapIn:st labels:@[@"Keyboard"]] && [self tapIn:st labels:@[@"Keyboards"]]
+        && [self tapIn:st labels:@[@"Add New Keyboard"]] && [self tapIn:st labels:@[@"KBTest", @"Harness"]];
+    NSLog(@"RESULT TRACE keyboard turned on: %d", ok);
+    [self shot:@"settings"];
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    [NSThread sleepForTimeInterval:2];
+}
+- (void)testRealKeyboard {
+    [self turnOnKeyboard];
+    [self realKeyboard:0 every:0.2 hold:0.06];
+    [self realKeyboard:0 every:0.09 hold:0.13];
 }
 - (void)testRobotItself {
     CGPoint c = CGPointMake(200, 330);

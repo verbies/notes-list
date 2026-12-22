@@ -11,12 +11,22 @@ final class Field: UITextView {
     }
 }
 
+/// A text view that asks iOS for the installed keyboard extension
+final class RealField: UITextView {
+    override var textInputMode: UITextInputMode? {
+        UITextInputMode.activeInputModes.first { ("\($0.value(forKey: "identifier") ?? "")").contains("kbtest") } ?? super.textInputMode
+    }
+    override var textInputContextIdentifier: String? { "real" }
+}
+
 /// Counts touches and does nothing else, to check the test robot itself
 final class Control: UIView {
     var count = 0
     override init(frame: CGRect) { super.init(frame: frame); isMultipleTouchEnabled = true; backgroundColor = .darkGray }
     required init?(coder: NSCoder) { fatalError() }
-    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { count += t.count }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { count += t.count; t.forEach { TouchLog.add($0, in: self, from: "v", "+") } }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) { t.forEach { TouchLog.add($0, in: self, from: "v", "-") } }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { t.forEach { TouchLog.add($0, in: self, from: "v", "x") } }
 }
 
 /// Touches made inside the app, for overlapping fingers
@@ -61,6 +71,42 @@ final class Typist {
         DispatchQueue.main.asyncAfter(deadline: .now() + t + 0.5, execute: done)
     }
 
+    /// Fast thumbs, copied from a recording: short presses, the thumb already moving to its next key as it lifts,
+    /// space hit high (between the space bar and the bottom letters), and the two thumbs overlapping
+    func skid(_ s: String, every: Double, done: @escaping () -> Void) {
+        func at(_ ch: Character) -> CGPoint {
+            let kind: KeyKind = ch == " " ? .space : .char(String(ch))
+            guard let k = keys.keys.first(where: { $0.kind == kind }) else { return .zero }
+            return CGPoint(x: ch == " " ? k.frame.minX + k.frame.width * 0.62 : k.frame.midX, y: k.frame.midY)
+        }
+        let left = Set("qwertasdfgzxcv"), w = keys.keys[1].frame.minX - keys.keys[0].frame.minX
+        let cs = Array(s)
+        var t = 0.2
+        for (i, ch) in cs.enumerated() {
+            var p = at(ch)
+            p.x += gauss() * 0.14 * w
+            p.y += ch == " " ? -56 * (0.42 + gauss() * 0.1) : gauss() * 0.12 * 56
+            // where this thumb goes next
+            let mine = left.contains(ch)
+            let nxt = cs[(i + 1)...].first { left.contains($0) == mine }.map(at) ?? p
+            let d = hypot(nxt.x - p.x, nxt.y - p.y), go = d < 1 ? 0 : min(d * 0.8, w * (0.4 + rnd() * 1.8))
+            let hold = 0.06 + rnd() * 0.06, n = max(3, Int(hold / 0.0083)), start = t
+            let touch = FakeTouch(p, 0)
+            for k in 0...n {
+                DispatchQueue.main.asyncAfter(deadline: .now() + start + hold * Double(k) / Double(n)) { [self] in
+                    let f = max(0, Double(k) / Double(n) - 0.45) / 0.55
+                    touch.time = CACurrentMediaTime()
+                    touch.p = CGPoint(x: p.x + (d < 1 ? 0 : (nxt.x - p.x) / d) * go * f * f, y: p.y + (d < 1 ? 0 : (nxt.y - p.y) / d) * go * f * f)
+                    if k == 0 { keys.touchesBegan([touch], with: nil) }
+                    else if k < n { keys.touchesMoved([touch], with: nil) }
+                    else { keys.touchesEnded([touch], with: nil) }
+                }
+            }
+            t += every * (0.75 + rnd() * 0.5)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + t + 1, execute: done)
+    }
+
     func run(_ s: String, every: Double, hold: Double, scatter: Double, done: @escaping () -> Void) {
         var t = 0.2
         for ch in s {
@@ -86,6 +132,7 @@ final class Typist {
 
 final class Root: UIViewController {
     let field = Field(), map = UILabel(), logLabel = UILabel(), control = Control()
+    let real = RealField()
     var typist: Typist?
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -108,8 +155,20 @@ final class Root: UIViewController {
         view.addSubview(control)
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.publish() }
     }
-    override func viewDidAppear(_ a: Bool) { super.viewDidAppear(a); field.becomeFirstResponder()
+    override func viewDidAppear(_ a: Bool) { super.viewDidAppear(a)
         let env = ProcessInfo.processInfo.environment
+        if let v = env["REAL"] {
+            real.frame = field.frame; real.font = field.font; real.autocorrectionType = .no
+            real.returnKeyType = UIReturnKeyType(rawValue: Int(v) ?? 0) ?? .default
+            field.isHidden = true
+            view.addSubview(real)
+            NotificationCenter.default.addObserver(forName: UIResponder.keyboardDidShowNotification, object: nil, queue: .main) { [weak self] n in
+                if let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect { self?.logLabel.accessibilityLabel = "\(f.minX) \(f.minY) \(f.width) \(f.height)" }
+            }
+            real.becomeFirstResponder()
+            return
+        }
+        field.becomeFirstResponder()
         guard let text = env["TYPE"] else { return }
         wait(text, Double(env["EVERY"] ?? "") ?? 0.1, Double(env["HOLD"] ?? "") ?? 0.1, Double(env["SCATTER"] ?? "") ?? 0)
     }
@@ -119,6 +178,7 @@ final class Root: UIViewController {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             self.typist = Typist(k)
+            if h < 0 { self.typist?.seed = UInt64(-h); self.typist?.skid(text, every: e) { self.finished = true }; return }
             if e == 0 { self.typist?.slide(text.split(separator: " ").map(String.init)) { self.finished = true }; return }
             self.typist?.run(text, every: e, hold: h, scatter: s) { self.finished = true }
         }
@@ -127,6 +187,11 @@ final class Root: UIViewController {
 
     /// Where every key is on screen right now
     private func publish() {
+        if real.superview != nil {
+            map.accessibilityLabel = real.text
+            map.accessibilityValue = UITextInputMode.activeInputModes.map { "\($0.value(forKey: "identifier") ?? "")" }.joined(separator: " ")
+            return
+        }
         guard let k = keysView(in: field.kb.view) else { return }
         var m: [String: [Double]] = [:]
         for d in k.keys {
@@ -142,7 +207,7 @@ final class Root: UIViewController {
         m["pressed"] = [Double(KeysView.pressed), Double(KeysView.recovered), WordModel.shared.ready ? 1 : 0]
         if let j = try? JSONSerialization.data(withJSONObject: m) { map.accessibilityValue = String(decoding: j, as: UTF8.self) }
         map.accessibilityLabel = field.text
-        logLabel.accessibilityLabel = "control \(control.count)\(KeysView.lastPath)\(finished ? " finished" : "")"
+        logLabel.accessibilityLabel = "control \(control.count) \(control.count > 0 || finished ? TouchLog.text() : "")\(KeysView.lastPath)\(finished ? " finished" : "")"
     }
     private func keysView(in v: UIView) -> KeysView? { (v as? KeysView) ?? v.subviews.lazy.compactMap { self.keysView(in: $0) }.first }
 }

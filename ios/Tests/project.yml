@@ -18,6 +18,32 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.verbies.kbtest.harness
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG HARNESS"
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGN_IDENTITY: "-"
+    dependencies: [{ target: RealKeyboard, embed: true }]
+  # The keyboard as iOS really runs it: its own process, its own window
+  RealKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../Keyboard
+        excludes: ["Info.plist", "*.entitlements"]
+      - ../Shared/SharedStore.swift
+    info:
+      path: RealKeyboard.plist
+      properties:
+        CFBundleDisplayName: KBTest
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes: { IsASCIICapable: false, PrefersRightToLeft: false, PrimaryLanguage: en-US, RequestsOpenAccess: true }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.verbies.kbtest.harness.keyboard
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG EXT"
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGN_IDENTITY: "-"
   HarnessUITests:
     type: bundle.ui-testing
     platform: iOS

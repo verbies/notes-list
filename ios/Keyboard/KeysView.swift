@@ -27,12 +27,12 @@ protocol KeysViewDelegate: AnyObject {
     func keysTrackpadLine(_ dir: Int)
     func keysTrackpadActive(_ on: Bool)
     func keysFeedback()
-    /// A finished slide-to-type path, in key units
-    func keysSwipe(_ path: [(x: Double, y: Double)])
+    /// A finished slide-to-type path, in key units. False if it isn't any word: then it was a tap
+    func keysSwipe(_ path: [(x: Double, y: Double)]) -> Bool
     /// Chance of each letter coming next in the word being typed (nil at the start of a word)
     func keysLetterPriors() -> [Character: Double]?
-    /// The last thing typed was a space
-    func keysAfterSpace() -> Bool
+    /// How likely a space is next: 1 = the word so far is finished, 0 = it can't end here, below 0 = one was just typed
+    func keysSpaceChance() -> Double
 }
 
 /// Reads touches the moment the screen reports them. iOS holds touches near the screen edges back from normal views
@@ -46,10 +46,11 @@ private final class RawTouches: UIGestureRecognizer {
         delaysTouchesBegan = false
         delaysTouchesEnded = false
     }
-    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent) { keys?.down(t, raw: true) }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent) { log(t, "+"); keys?.down(t, raw: true) }
     override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent) { keys?.move(t, e) }
-    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent) { keys?.up(t, e) }
-    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent) { keys?.cancel(t) }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent) { log(t, "-"); keys?.up(t, e) }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent) { log(t, "x"); keys?.cancel(t) }
+    private func log(_ t: Set<UITouch>, _ w: Character) { if let keys { t.forEach { TouchLog.add($0, in: keys, from: "r", w) } } }
     override func canPrevent(_ g: UIGestureRecognizer) -> Bool { false }
     override func canBePrevented(by g: UIGestureRecognizer) -> Bool { false }
 }
@@ -120,7 +121,12 @@ final class KeysView: UIView {
         var slid = false                 // left the key it landed on
         var path: [CGPoint] = []
         var swipe = false
-        var leftFast = false             // more than a key away within half a second: a slide
+        var leftFast = false             // more than a key away within half a second: maybe a slide
+        var length: CGFloat = 0          // how far the finger has travelled
+        var stamp: TimeInterval = 0      // when it was last seen
+        var speed: CGFloat = 0           // points a second, just now
+        var jumped = false
+        var landing: (key: KeyDef, tap: KeyTap?)?   // the key it came down on, whatever happened after
         var mod: KeyKind?                // started on shift or 123
         var modLayer: Layer?             // the layer to go back to
         var chorded = false              // another key was touched while it was held
@@ -130,8 +136,8 @@ final class KeysView: UIView {
         var isMod: Bool { mod != nil }
     }
     private var tracks: [ObjectIdentifier: Track] = [:]
-    /// The last space was tapped above the space bar itself
-    private var spaceWasHigh = false
+    /// Where and when space was last tapped, to tell a double tap from the next word's first letter
+    private var lastSpace: (at: CGPoint, time: TimeInterval) = (.zero, 0)
     #if HARNESS
     static var lastPath = ""
     #endif
@@ -289,10 +295,14 @@ final class KeysView: UIView {
         // Space reaches up to the bottom edges of Z X C V B N M and takes the whole gap on either side
         if r >= 2, let sp = keys.first(where: { $0.kind == .space }) {
             let f = sp.frame
-            if r == 3 && pt.x >= f.minX - metrics.gap * 0.95 && pt.x <= f.maxX + metrics.gap * 0.95 { return (sp, nil) }
-            if r == 2 && pt.x >= f.minX && pt.x <= f.maxX && pt.y > f.minY - metrics.gapV {
-                // ...except straight after a space, when a tap between the two is a letter that starts the next word
-                if spaceWasHigh || delegate?.keysAfterSpace() != true { return (sp, nil) }
+            let across = pt.x >= f.minX - metrics.gap * 0.95 && pt.x <= f.maxX + metrics.gap * 0.95
+            if r == 3 && across && (layer_ != .letters || pt.y >= f.minY) { return (sp, nil) }
+            if across && layer_ != .letters && pt.y > f.minY - metrics.gapV { return (sp, nil) }
+            // Letters page: thumbs hit space high, often on the bottom of C V B N. What you've typed so far settles it:
+            // after a finished word it's a space, in the middle of one it's the letter
+            if across && layer_ == .letters && pt.y < f.minY {
+                r = 2
+                if spaceWins(pt) { return (sp, nil) }
             }
         }
         var best: KeyDef?, bestD = CGFloat.greatestFiniteMagnitude
@@ -312,6 +322,28 @@ final class KeysView: UIView {
         return (k, tap)
     }
 
+    /// Between the bottom letters and the space bar: which one was meant?
+    private func spaceWins(_ pt: CGPoint) -> Bool {
+        let g = grid(pt)
+        guard g.y > 2.16 else { return false }                  // on the letter itself
+        var end = delegate?.keysSpaceChance() ?? 0.5
+        if end < 0 {        // straight after a space: only a second tap on the same spot is another one
+            let same = CACurrentMediaTime() - lastSpace.time < 0.4 && hypot(pt.x - lastSpace.at.x, pt.y - lastSpace.at.y) < metrics.pitch * 0.45
+            end = same ? 0.3 : 0.0001
+        }
+        let priors = delegate?.keysLetterPriors()
+        var letter = -Double.infinity
+        for ch in KeyGrid.rows[2] {
+            guard let c = KeyGrid.center(ch) else { continue }
+            let dx = g.x - c.x, dy = g.y - c.y
+            let p = max(0.002, (priors?[ch] ?? 0.04) * (1 - end))
+            letter = max(letter, -(dx * dx + dy * dy) / 0.135 + log(p))
+        }
+        let dy = max(0, 2.68 - g.y)
+        let space = -(dy * dy) / 0.135 + log(max(0.0001, end))
+        return space > letter
+    }
+
     // MARK: Touches
 
     /// How many key presses iOS cancelled mid-tap that were typed anyway (shown in the keyboard's settings)
@@ -321,6 +353,7 @@ final class KeysView: UIView {
     // Touches arrive through RawTouches. These are the fallback for any it doesn't get.
     private var rawSeen = Set<ObjectIdentifier>()
     override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) {
+        t.forEach { TouchLog.add($0, in: self, from: "v", "+") }
         let late = t.filter { !rawSeen.contains(ObjectIdentifier($0)) }
         if !late.isEmpty { down(late, raw: false) }
     }
@@ -329,10 +362,12 @@ final class KeysView: UIView {
         if !mine.isEmpty { move(mine, e) }
     }
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) {
+        t.forEach { TouchLog.add($0, in: self, from: "v", "-") }
         let mine = t.filter { rawSeen.remove(ObjectIdentifier($0)) == nil }
         if !mine.isEmpty { up(mine, e) }
     }
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) {
+        t.forEach { TouchLog.add($0, in: self, from: "v", "x") }
         // The view's copy of a touch can be cancelled while the finger is still down and still being read above
         let mine = t.filter { !rawSeen.contains(ObjectIdentifier($0)) }
         if !mine.isEmpty { cancel(mine) }
@@ -369,6 +404,8 @@ final class KeysView: UIView {
             tr.origin = pt
             tr.last = pt
             tr.path = [pt]
+            tr.stamp = t.timestamp
+            tr.landing = hit
             tracks[id] = tr
             Self.pressed += 1
             begin(tr)
@@ -411,7 +448,7 @@ final class KeysView: UIView {
                 tr.rep = r
             }
         case .space:
-            spaceWasHigh = tr.origin.y < k.frame.minY
+            lastSpace = (tr.origin, tr.start)
             paint(k, pressed: true)
             tr.lp = after(0.4, tr) { v, tr in
                 tr.trackpad = true
@@ -472,7 +509,8 @@ final class KeysView: UIView {
         tr.lp?.invalidate()
         guard let alts = KeyboardLayout.alternates[s] else { tr.lp = nil; return }
         tr.lp = after(0.5, tr) { v, tr in
-            guard !tr.swipe else { return }
+            // A thumb that has moved off is on its way to the next key, not asking for accents
+            guard !tr.swipe, tr.slid || hypot(tr.last.x - tr.origin.x, tr.last.y - tr.origin.y) < v.metrics.pitch * 0.4 else { return }
             // The letter sits over its own key: on the right half of the keyboard the list runs leftwards
             let k = tr.key.frame, cell = max(s.count > 1 ? 52 : 30, v.metrics.kw)
             let right = k.minX + CGFloat(alts.count + 1) * cell + 14 > v.bounds.width
@@ -515,9 +553,8 @@ final class KeysView: UIView {
                 scheduleAccents(tr, s)
             case .char:
                 follow(tr, t, event)
-                // A quick move across more than a key is slide to type
-                if swipeOn, layer_ == .letters, tr.key.row < 3, tr.tap != nil, tr.leftFast,
-                   !tracks.values.contains(where: { $0 !== tr && !$0.done }) {
+                if tr.jumped { split(tr, t); continue }
+                if isSlide(tr, now) && !tracks.values.contains(where: { $0 !== tr && !$0.done }) {
                     tr.swipe = true
                     tr.lp?.invalidate()
                     release(tr)
@@ -526,7 +563,8 @@ final class KeysView: UIView {
                     continue
                 }
                 // A thumb rolling as it lifts keeps the key it landed on; a slower slide moves to the key under it
-                guard moved > metrics.pitch * 0.6, now - tr.start > 0.2, let hit = resolve(pt),
+                // (fast typing pulls the thumb toward its next key before it's off the glass, which isn't a slide at all)
+                guard moved > metrics.pitch * 0.6, now - tr.start > 0.25, tr.speed < 350, !tr.leftFast || now - tr.start > 0.7, let hit = resolve(pt),
                       case .char(let s) = hit.key.kind, hit.key.kind != tr.key.kind else { continue }
                 release(tr)
                 tr.slid = true
@@ -544,9 +582,40 @@ final class KeysView: UIView {
     private func follow(_ tr: Track, _ t: UITouch, _ event: UIEvent?) {
         for c in event?.coalescedTouches(for: t) ?? [t] {
             let p = c.location(in: self)
+            let l = tr.path.last ?? p, step = hypot(p.x - l.x, p.y - l.y), dt = c.timestamp - tr.stamp
+            // No thumb covers a whole key between two readings: one finger lifted as the other landed and iOS joined them up
+            if dt < 0.02, step > max(metrics.pitch * 1.3, 58) { tr.jumped = true; return }
+            tr.length += step
+            if dt > 0 { tr.speed = step / CGFloat(dt); tr.stamp = c.timestamp }
             tr.path.append(p)
             if !tr.leftFast, c.timestamp - tr.start < 0.5, hypot(p.x - tr.origin.x, p.y - tr.origin.y) > min(metrics.pitch * 1.25, 72) { tr.leftFast = true }
         }
+    }
+
+    /// Slide to type, or just a thumb leaving in a hurry? A slide takes its time and crosses several keys;
+    /// a tap that drags is over in a tenth of a second. Right after other taps it has to be unmistakable.
+    private func isSlide(_ tr: Track, _ now: TimeInterval) -> Bool {
+        guard swipeOn, layer_ == .letters, tr.key.row < 3, tr.tap != nil, !tr.accent, !tr.slid, tr.leftFast else { return false }
+        let t = now - tr.start, l = tr.length / metrics.pitch
+        if l > 5 { return true }         // no tap drags across five keys
+        return tr.start - lastTap < 0.6 ? t > 0.32 && l > 3 : t > 0.2 && l > 2
+    }
+    /// When the last letter or space was typed by tapping
+    private var lastTap: TimeInterval = 0
+
+    /// Two presses iOS reported as one finger: type the first, start the second where the finger really is
+    private func split(_ tr: Track, _ t: UITouch) {
+        tr.stop()
+        commit(tr)
+        tr.done = true
+        guard let hit = resolve(t.location(in: self)) else { return }
+        TouchLog.note("split")
+        let n = Track(key: hit.key, start: t.timestamp)
+        n.tap = hit.tap; n.landing = hit
+        n.origin = t.location(in: self); n.last = n.origin; n.path = [n.origin]; n.stamp = t.timestamp
+        tracks[ObjectIdentifier(t)] = n
+        Self.pressed += 1
+        begin(n)
     }
 
     /// Cursor movement: precise when slow, faster the quicker you move
@@ -577,13 +646,14 @@ final class KeysView: UIView {
             if tr.swipe {
                 follow(tr, t, event)
                 endSwipe(tr)
+                finish(tr)
                 continue
             }
             if case .char = tr.key.kind { follow(tr, t, event) }
             #if HARNESS
             Self.lastPath += " tap(\(tr.path.count) pts, \(String(format: "%.2f", tr.held))s)"
             #endif
-            if case .char = tr.key.kind, swipeOn, layer_ == .letters, tr.key.row < 3, tr.tap != nil, !tr.accent, !tr.slid, tr.leftFast,
+            if case .char = tr.key.kind, isSlide(tr, t.timestamp),
                !tracks.values.contains(where: { !$0.done }) {
                 endSwipe(tr)
                 finish(tr)
@@ -610,7 +680,7 @@ final class KeysView: UIView {
                 Self.recovered += 1
                 commit(tr)
             } else {
-                if tr.swipe { hideTrail() }
+                if tr.swipe { endSwipe(tr) }
                 finish(tr)
             }
         }
@@ -631,13 +701,14 @@ final class KeysView: UIView {
 
     private func commit(_ tr: Track) {
         if tr.swipe { endSwipe(tr); return }
+        lastTap = tr.end ?? CACurrentMediaTime()
         switch tr.key.kind {
         case .char(let s):
             if tr.accent, let a = accent { delegate?.keysChar(a.choice, tap: a.choice.lowercased() == s ? tr.tap : nil) }
-            else { delegate?.keysChar(display(s), tap: tr.tap) }
+            else { TouchLog.note(display(s)); delegate?.keysChar(display(s), tap: tr.tap) }
             for m in tracks.values where m.isMod && m !== tr { m.typed = true }
         // Held a little too long without moving the cursor is still a space
-        case .space: if !tr.trackpad || (!tr.padMoved && tr.held < 0.7) { delegate?.keysSpace() }
+        case .space: if !tr.trackpad || (!tr.padMoved && tr.held < 0.7) { TouchLog.note("space"); delegate?.keysSpace() }
         case .ret: delegate?.keysReturn()
         case .emoji:
             if tr.hand, let a = accent { finish(tr); delegate?.keysHand(["left", "off", "right"][a.selected]); return }
@@ -677,7 +748,12 @@ final class KeysView: UIView {
         #if HARNESS
         Self.lastPath += " [\(tr.path.count)] " + pts.map { String(format: "%.1f,%.1f", $0.x, $0.y) }.joined(separator: " ")
         #endif
-        delegate?.keysSwipe(pts)
+        // Whatever happens, a press types something: if it wasn't a word (or was cut short by the next tap), it was a tap
+        let quick = (tr.end ?? CACurrentMediaTime()) - tr.start < 0.32 && tr.length < metrics.pitch * 3 && tr.start - lastTap < 0.6
+        if !quick, delegate?.keysSwipe(pts) == true { TouchLog.note("slide"); return }
+        tr.swipe = false
+        if let l = tr.landing { tr.key = l.key; tr.tap = l.tap }
+        commit(tr)
     }
 
     private func drawTrail(_ tr: Track) {

@@ -245,7 +245,7 @@ extension WordModel {
         return best.word
     }
     private static let unknownWord = -16.5
-    private static let shortForms: Set<String> = ["tx", "nj", "nc", "sc", "ny", "ca", "uk", "eu", "rn", "bc", "fb", "gm", "gn", "jk", "nm", "np", "ty", "yw", "ur", "tv", "pc", "id", "dm", "ig", "yt", "vs", "ft", "lb", "oz", "cm", "mm", "km", "kg", "pm", "am", "st", "rd", "hr", "hq", "ai", "ui", "ux", "qr", "pr", "ps", "ox", "ax", "pi", "pa", "ma", "xx", "mr", "ms", "dr", "jr", "oy", "en", "es", "le", "un", "du", "te", "mi", "su", "xl", "xs", "sm", "lg", "fl", "az", "va", "wa", "co", "de", "la", "el", "ew", "aw", "eh", "uh", "um", "hm", "ow", "oi", "yo", "ya", "ye", "ex", "gg", "gl", "wp", "tf", "af", "fs", "gf", "bf", "ok", "kk", "lo", "hi", "ha", "he", "bs", "os", "ip", "io"]
+    private static let shortForms: Set<String> = ["tx", "nj", "nc", "sc", "ca", "uk", "eu", "rn", "bc", "fb", "gm", "gn", "jk", "nm", "np", "ty", "yw", "ur", "tv", "pc", "id", "dm", "ig", "yt", "vs", "ft", "lb", "oz", "cm", "mm", "km", "kg", "pm", "am", "st", "rd", "hr", "hq", "ai", "ui", "ux", "qr", "pr", "ps", "ox", "ax", "pi", "pa", "ma", "xx", "mr", "ms", "dr", "jr", "oy", "en", "es", "le", "un", "du", "te", "mi", "su", "xl", "xs", "sm", "lg", "fl", "az", "va", "wa", "co", "de", "la", "el", "ew", "aw", "eh", "uh", "um", "hm", "ow", "oi", "yo", "ya", "ye", "ex", "gg", "gl", "wp", "tf", "af", "fs", "gf", "bf", "ok", "kk", "lo", "hi", "ha", "he", "bs", "os", "ip", "io"]
 
     static func centerTaps(_ w: String) -> [Tap] {
         w.map { c in let p = KeyGrid.center(c) ?? (0, 0); return Tap(x: p.x, y: p.y, typed: c) }
@@ -281,8 +281,34 @@ extension WordModel {
                 consider(String(ch[..<i]), String(ch[(i + 1)...]), penalty: 1.5 + high)
             }
         }
-        guard let b = best, b.1 >= (own == 0 ? 19.5 : 26) else { return nil }
+        guard let b = best, b.1 >= (own == 0 ? 19.5 : 26) else { return own == 0 ? splitMany(ch, taps: taps) : nil }
         return b.0
+    }
+
+    /// Three or more common words with every space missed ("ismetyping")
+    private func splitMany(_ ch: [Character], taps: [Tap]) -> String? {
+        let n = ch.count
+        guard n >= 7, n <= 30 else { return nil }
+        // at[i]: the best way to cut up the first i letters
+        var at = [(score: Double, words: [String])?](repeating: nil, count: n + 1)
+        at[0] = (0, [])
+        for i in 0..<n {
+            guard let from = at[i] else { continue }
+            for j in (i + 1)...min(n, i + 14) {
+                let w = String(ch[i..<j]), c = count(w)
+                guard w.count == 1 ? (w == "a" || w == "i") : c >= (w.count == 2 ? 300_000 : 3_000) else { continue }
+                let s = from.score + log(c / total)
+                if at[j] == nil || s > at[j]!.score { at[j] = (s, from.words + [w]) }
+                // a bottom-row letter hit in place of the space
+                if j + 1 < n, "xcvbnm".contains(ch[j]), taps.count != n || taps[j].y > 2.1 {
+                    let k = s - 4
+                    if at[j + 1] == nil || k > at[j + 1]!.score { at[j + 1] = (k, from.words + [w]) }
+                }
+            }
+        }
+        guard let r = at[n], r.words.count >= 3, r.words.count <= 6, r.words.filter({ $0.count == 1 }).count <= 1,
+              r.score / Double(r.words.count) > -7.6 else { return nil }
+        return r.words.joined(separator: " ")
     }
 
     /// The words that most often follow `word`
