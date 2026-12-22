@@ -8,13 +8,13 @@ on:
 
 jobs:
   engine:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Simulated typing
         run: |
-          mkdir -p out && cp ios/Keyboard/{words,protected,pairs}.txt out/
+          mkdir -p out && cp ios/Keyboard/{words,protected,pairs}.txt out/ && swiftc --version
           swiftc -O -o out/typing ios/Keyboard/WordModel.swift ios/Keyboard/TypingEngine.swift ios/Keyboard/PhraseDecoder.swift ios/Tests/engine/main.swift
           ./out/typing -v
 

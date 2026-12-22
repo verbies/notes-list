@@ -107,7 +107,7 @@ for sg in [0.18, 0.22, 0.26, 0.30] {
     print("scatter \(sg) of a key")
     for (n, md) in [("new", Mode.new)] {
         let r = run(md, sigma: sg, seed: 4242)
-        print(String(format: "  %-30@ wrong letters %5.2f%%  taken from inside a key %5.2f%%  wrong words %5.1f%%  after space %5.1f%%  slowest %.1f ms", n as NSString, r.key, r.stolen, r.word, r.fixed, r.ms))
+        print("  \(n) " + String(format: "wrong letters %5.2f%%  taken from inside a key %5.2f%%  wrong words %5.1f%%  after space %5.1f%%  slowest %.1f ms", r.key, r.stolen, r.word, r.fixed, r.ms))
     }
 }
 var bad = 0
