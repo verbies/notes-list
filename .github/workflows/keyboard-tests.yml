@@ -39,13 +39,6 @@ jobs:
           xcrun simctl boot "$id" || true
           xcrun simctl bootstatus "$id" -b >/dev/null
           xcrun simctl install "$id" "$(ls -d dd/Build/Products/*/Harness.app)"
-          xcrun simctl spawn "$id" defaults write -g AppleKeyboards -array 'en_US@sw=QWERTY;hw=Automatic' 'emoji@sw=Emoji' com.verbies.kbtest.harness.keyboard
-          xcrun simctl shutdown "$id"; xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
-          xcrun simctl spawn "$id" defaults read -g AppleKeyboards
-          ls dd/Build/Products/*/Harness.app/PlugIns/*; plutil -p dd/Build/Products/*/Harness.app/PlugIns/RealKeyboard.appex/Info.plist
-          codesign -dv dd/Build/Products/*/Harness.app/PlugIns/RealKeyboard.appex 2>&1 | head -5
-          xcrun simctl spawn "$id" pluginkit -m -v -p com.apple.keyboard-service || true
-          xcrun simctl spawn "$id" log show --last 3m --style compact --predicate 'eventMessage CONTAINS "kbtest"' 2>/dev/null | grep -iE "keyboard|plugin|invalid|reject|fail" | cut -c1-400 | head -25
           set +e
           only=""; [ -f only.txt ] && only=$(cat only.txt)
           xcodebuild test-without-building -project KeyboardTests.xcodeproj -scheme Harness -destination "id=$id" -derivedDataPath dd -parallel-testing-enabled NO $only -resultBundlePath res.xcresult > test.log 2>&1

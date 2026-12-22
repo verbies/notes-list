@@ -134,7 +134,31 @@
     NSLog(@"RESULT TRACE real variant %d every %.3f hold %.3f got: %@", variant, every, hold, p[0]);
     if (p.count > 1) { NSString *l = p[1]; for (NSUInteger i = 0; i < l.length; i += 700) NSLog(@"RESULT TRACE reallog %d %.3f #%02d %@", variant, every, (int)(i / 700), [l substringWithRange:NSMakeRange(i, MIN(700, l.length - i))]); }
 }
+- (BOOL)tapIn:(XCUIApplication *)a labels:(NSArray *)ls {
+    for (int s = 0; s < 6; s++) {
+        for (NSString *l in ls) {
+            XCUIElement *e = [[a descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:[NSPredicate predicateWithFormat:@"label BEGINSWITH[c] %@ AND (elementType == 75 OR elementType == 9 OR elementType == 48)", l]].firstMatch;
+            if ([e waitForExistenceWithTimeout:1.5] && e.isHittable) { [e tap]; [NSThread sleepForTimeInterval:1]; return YES; }
+        }
+        [a swipeUp];
+    }
+    NSLog(@"RESULT TRACE settings: no %@", ls);
+    NSString *d = a.debugDescription;
+    for (NSUInteger i = 0; i < MIN(d.length, 9000); i += 800) NSLog(@"RESULT TRACE tree %02d %@", (int)(i / 800), [[d substringWithRange:NSMakeRange(i, MIN(800, d.length - i))] stringByReplacingOccurrencesOfString:@"\n" withString:@" / "]);
+    return NO;
+}
+/// Settings > General > Keyboard > Keyboards > Add New Keyboard, like a person would
+- (void)turnOnKeyboard {
+    XCUIApplication *st = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.Preferences"];
+    [st launch];
+    BOOL ok = [self tapIn:st labels:@[@"General"]] && [self tapIn:st labels:@[@"Keyboard"]] && [self tapIn:st labels:@[@"Keyboards"]]
+        && [self tapIn:st labels:@[@"Add New Keyboard"]] && [self tapIn:st labels:@[@"KBTest", @"Harness"]];
+    NSLog(@"RESULT TRACE keyboard turned on: %d", ok);
+    [self shot:@"settings"];
+    [st terminate];
+}
 - (void)testRealKeyboard {
+    [self turnOnKeyboard];
     [self realKeyboard:0 every:0.2 hold:0.06];
     for (int v = 0; v < 4; v++) [self realKeyboard:v every:0.09 hold:0.13];
 }
