@@ -98,6 +98,11 @@ final class SettingsPanel: UIView {
         section("Keyboard")
         group([
             switchRow("Autocorrect", t.autocorrect) { v in self.changed { $0.theme.autocorrect = v } },
+            switchRow("Slide to type", t.swipe) { v in self.changed { $0.theme.swipe = v } },
+            switchRow("Smart punctuation", t.smart) { v in self.changed { $0.theme.smart = v } },
+            switchRow("Learn where my thumbs land", t.learnTouch) { v in self.changed { $0.theme.learnTouch = v } },
+            segRow("One-handed", ["Left", "Off", "Right"], t.hand == "left" ? 0 : t.hand == "right" ? 2 : 1) { i in
+                self.changed { $0.theme.hand = ["left", "off", "right"][i] } },
             switchRow("Suggestions bar", kb.sugg) { v in self.changed { $0.kb.sugg = v } },
             switchRow("Key popups", t.popups) { v in self.changed { $0.theme.popups = v } },
             switchRow("Key sounds", t.sound) { v in self.changed { $0.theme.sound = v } },
