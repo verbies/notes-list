@@ -94,7 +94,8 @@ final class KeysView: UIView {
 
     private final class Track {
         var key: KeyDef
-        let start = CACurrentMediaTime()
+        /// When the finger touched the screen (not when we heard about it: they differ when the phone is busy)
+        let start: TimeInterval
         var origin: CGPoint = .zero
         var last: CGPoint = .zero
         var tap: KeyTap?
@@ -110,6 +111,8 @@ final class KeysView: UIView {
         var hand = false
         var globe = false
         var done = false
+        var end: TimeInterval?
+        var held: TimeInterval { (end ?? CACurrentMediaTime()) - start }
         var slid = false                 // left the key it landed on
         var path: [CGPoint] = []
         var swipe = false
@@ -117,7 +120,7 @@ final class KeysView: UIView {
         var modLayer: Layer?             // the layer to go back to
         var chorded = false              // another key was touched while it was held
         var typed = false                // ...and typed something before it was let go
-        init(key: KeyDef) { self.key = key }
+        init(key: KeyDef, start: TimeInterval) { self.key = key; self.start = start }
         func stop() { lp?.invalidate(); rep?.invalidate(); lp = nil; rep = nil }
         var isMod: Bool { mod != nil }
     }
@@ -297,17 +300,10 @@ final class KeysView: UIView {
     /// How many key presses iOS cancelled mid-tap that were typed anyway (shown in the keyboard's settings)
     static var recovered = 0
     static var pressed = 0
-    #if HARNESS
-    static var log: [String] = []
-    static func note(_ w: String, _ t: Set<UITouch>) { for x in t { log.append("\(w)\(abs(ObjectIdentifier(x).hashValue / 16 % 997)):\(x.phase.rawValue)") } }
-    #endif
 
     // Touches arrive through RawTouches. These are the fallback for any it doesn't get.
     private var rawSeen = Set<ObjectIdentifier>()
     override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) {
-        #if HARNESS
-        Self.note("viewB", t)
-        #endif
         let late = t.filter { !rawSeen.contains(ObjectIdentifier($0)) }
         if !late.isEmpty { down(late, raw: false) }
     }
@@ -316,25 +312,16 @@ final class KeysView: UIView {
         if !mine.isEmpty { move(mine, e) }
     }
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) {
-        #if HARNESS
-        Self.note("viewE", t)
-        #endif
         let mine = t.filter { rawSeen.remove(ObjectIdentifier($0)) == nil }
         if !mine.isEmpty { up(mine) }
     }
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) {
-        #if HARNESS
-        Self.note("viewC", t)
-        #endif
         // The view's copy of a touch can be cancelled while the finger is still down and still being read above
         let mine = t.filter { !rawSeen.contains(ObjectIdentifier($0)) }
         if !mine.isEmpty { cancel(mine) }
     }
 
     fileprivate func down(_ touches: Set<UITouch>, raw: Bool) {
-        #if HARNESS
-        Self.note("d", touches)
-        #endif
         // Forget any press that never got an end (iOS can drop one), so it can't type later by surprise
         let now = CACurrentMediaTime()
         for (id, tr) in tracks where now - tr.start > 3 && !tr.trackpad && !tr.accent && !tr.hand && !tr.globe && !tr.isMod && tr.rep == nil && !tr.swipe {
@@ -360,7 +347,7 @@ final class KeysView: UIView {
             }
             guard let hit = resolve(pt) else { continue }
             for tr in tracks.values where tr.isMod && !tr.done { tr.chorded = true; tr.lp?.invalidate(); globePop.isHidden = true }
-            let tr = Track(key: hit.key)
+            let tr = Track(key: hit.key, start: t.timestamp)
             tr.tap = hit.tap
             tr.origin = pt
             tr.last = pt
@@ -377,8 +364,11 @@ final class KeysView: UIView {
 
     private func after(_ s: TimeInterval, _ tr: Track, _ f: @escaping (KeysView, Track) -> Void) -> Timer {
         let t = Timer(timeInterval: s, repeats: false) { [weak self, weak tr] _ in
-            guard let self, let tr, !tr.done else { return }
-            f(self, tr)
+            // If the phone was busy, the finger may already be up and that news still in the queue: let it in first
+            DispatchQueue.main.async {
+                guard let self, let tr, !tr.done, tr.lp != nil, self.tracks.values.contains(where: { $0 === tr }) else { return }
+                f(self, tr)
+            }
         }
         RunLoop.main.add(t, forMode: .common)
         return t
@@ -478,7 +468,7 @@ final class KeysView: UIView {
         for t in touches {
             guard let tr = tracks[ObjectIdentifier(t)], !tr.done else { continue }
             let pt = t.location(in: self)
-            let now = CACurrentMediaTime()
+            let now = t.timestamp
             defer { tr.last = pt }
             if tr.accent || tr.hand, let a = accent { a.select(atX: pt.x, palette: palette); continue }
             if tr.globe { globePop.highlight(globePop.frame.insetBy(dx: -10, dy: -10).contains(pt)); continue }
@@ -549,14 +539,12 @@ final class KeysView: UIView {
     }
 
     fileprivate func up(_ touches: Set<UITouch>) {
-        #if HARNESS
-        Self.note("u", touches)
-        #endif
         for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             guard let tr = tracks.removeValue(forKey: ObjectIdentifier(t)) else { continue }
             tr.stop()
             if tr.done { continue }
             let pt = t.location(in: self)
+            tr.end = t.timestamp
             if tr.isMod { endMod(tr); continue }
             if tr.swipe {
                 tr.path.append(pt)
@@ -566,7 +554,7 @@ final class KeysView: UIView {
             // Return, emoji and paste can be called off by sliding away
             switch tr.key.kind {
             case .ret, .emoji, .clip:
-                if !tr.hand && CACurrentMediaTime() - tr.start > 0.25 && !tr.key.frame.insetBy(dx: -22, dy: -22).contains(pt) { finish(tr); continue }
+                if !tr.hand && tr.held > 0.25 && !tr.key.frame.insetBy(dx: -22, dy: -22).contains(pt) { finish(tr); continue }
             default: break
             }
             commit(tr)
@@ -575,15 +563,12 @@ final class KeysView: UIView {
 
     /// iOS sometimes cancels a touch partway. A quick tap that gets cancelled is still a key press, so it's typed.
     fileprivate func cancel(_ touches: Set<UITouch>) {
-        #if HARNESS
-        Self.note("c", touches)
-        #endif
         for t in touches {
             guard let tr = tracks.removeValue(forKey: ObjectIdentifier(t)) else { continue }
             tr.stop()
             if tr.isMod { if !tr.done { endMod(tr) }; continue }
             if !tr.done && !tr.accent && !tr.hand && !tr.trackpad && !tr.swipe && Self.rollsOver(tr.key.kind)
-                && CACurrentMediaTime() - tr.start < 0.6 {
+                && t.timestamp - tr.start < 0.6 {
                 Self.recovered += 1
                 commit(tr)
             } else {
@@ -614,7 +599,7 @@ final class KeysView: UIView {
             else { delegate?.keysChar(display(s), tap: tr.tap) }
             for m in tracks.values where m.isMod && m !== tr { m.typed = true }
         // Held a little too long without moving the cursor is still a space
-        case .space: if !tr.trackpad || (!tr.padMoved && CACurrentMediaTime() - tr.start < 0.7) { delegate?.keysSpace() }
+        case .space: if !tr.trackpad || (!tr.padMoved && tr.held < 0.7) { delegate?.keysSpace() }
         case .ret: delegate?.keysReturn()
         case .emoji:
             if tr.hand, let a = accent { finish(tr); delegate?.keysHand(["left", "off", "right"][a.selected]); return }

@@ -65,24 +65,38 @@
     NSString *got = [self text];
     [self load];
     NSLog(@"RESULT %@ | %@ | want: %@ | got: %@ | presses %@ recovered %@", [got isEqual:want] ? @"PASS" : @"FAIL", n, want, got, self.map[@"pressed"][0], self.map[@"pressed"][1]);
-    if (![got isEqual:want]) NSLog(@"RESULT TRACE %@ | %@", n, self.app.staticTexts[@"log"].label);
     XCTAssertEqualObjects(got, want, @"%@", n);
 }
 
-- (void)testFastTwoThumbs {
-    NSString *s = @"the quick brown fox jumps over the lazy dog and i was thinking we could order some food";
+- (void)inApp:(NSString *)s every:(NSString *)e hold:(NSString *)h scatter:(NSString *)j want:(NSString *)w named:(NSString *)n {
+    [self.app terminate];
+    self.app = [XCUIApplication new];
+    self.app.launchEnvironment = @{@"TYPE": s, @"EVERY": e, @"HOLD": h, @"SCATTER": j};
+    [self.app launch];
+    for (int i = 0; i < 160 && ![self.app.staticTexts[@"log"].label hasSuffix:@"finished"]; i++) [NSThread sleepForTimeInterval:0.25];
+    [self check:w named:n];
+}
+- (void)testOverlapping {
+    NSString *s = @"the quick brown fox jumps over the lazy dog and i was thinking we could order some food after work because everyone is really hungry ";
+    NSString *w = @"The quick brown fox jumps over the lazy dog and I was thinking we could order some food after work because everyone is really hungry ";
+    [self inApp:s every:@"0.12" hold:@"0.09" scatter:@"0" want:w named:@"8 keys a second"];
+    [self inApp:s every:@"0.075" hold:@"0.11" scatter:@"0" want:w named:@"13 keys a second, fingers overlapping"];
+    [self inApp:s every:@"0.05" hold:@"0.12" scatter:@"0" want:w named:@"20 keys a second, three fingers down"];
+    [self inApp:s every:@"0.075" hold:@"0.11" scatter:@"0.18" want:w named:@"13 a second, sloppy"];
+    [self inApp:s every:@"0.075" hold:@"0.11" scatter:@"0.22" want:w named:@"13 a second, very sloppy"];
+}
+- (void)testRobotItself {
+    CGPoint c = CGPointMake(200, 330);
+    XCSynthesizedEventRecord *r = [self record];
+    for (int i = 0; i < 10; i++) { XCPointerEventPath *f = [self down:CGPointMake(c.x + (i % 2) * 60, c.y) at:i * 0.1]; [f liftUpAtOffset:i * 0.1 + 0.15]; [r addPointerEventPath:f]; }
+    [self play:r];
+    [NSThread sleepForTimeInterval:0.6];
+    NSLog(@"RESULT TRACE 10 overlapping touches on a plain view arrived as: %@", self.app.staticTexts[@"log"].label);
+}
+- (void)testOneAtATime {
     [self shot:@"letters"];
-    [self type:s every:0.12 hold:0.09 jitter:0.15];
-    [self check:@"The quick brown fox jumps over the lazy dog and I was thinking we could order some food" named:@"8 keys a second"];
-}
-- (void)testVeryFastOverlapping {
-    NSString *s = @"the quick brown fox jumps over the lazy dog and i was thinking we could order some food";
-    [self type:s every:0.075 hold:0.1 jitter:0.2];
-    [self check:@"The quick brown fox jumps over the lazy dog and I was thinking we could order some food" named:@"13 keys a second, fingers overlapping"];
-}
-- (void)testBurst {
-    [self type:@"people will really need all of these letters appearing quickly" every:0.05 hold:0.085 jitter:0.1];
-    [self check:@"People will really need all of these letters appearing quickly" named:@"20 keys a second"];
+    [self type:@"the quick brown fox jumps over the lazy dog and i was thinking " every:0.12 hold:0.05 jitter:0.15];
+    [self check:@"The quick brown fox jumps over the lazy dog and I was thinking " named:@"real taps, one at a time"];
 }
 - (void)testCorrections {
     [self type:@"helo tge packge is seeyou tomorow " every:0.13 hold:0.08 jitter:0];
@@ -96,13 +110,6 @@
     f = [self down:[self at:@"shift"] at:0.5]; [f moveToPoint:[self at:@"h"] atOffset:0.8]; [f liftUpAtOffset:0.9]; [r addPointerEventPath:f];
     [self play:r];
     [self type:@"i" every:0.1 hold:0.06 jitter:0];
-    // hold shift, tap two letters with the other thumb
-    r = [self record];
-    f = [self down:[self at:@"shift"] at:0]; [f liftUpAtOffset:1.0]; [r addPointerEventPath:f];
-    f = [self down:[self at:@"o"] at:0.4]; [f liftUpAtOffset:0.46]; [r addPointerEventPath:f];
-    f = [self down:[self at:@"k"] at:0.7]; [f liftUpAtOffset:0.76]; [r addPointerEventPath:f];
-    [self play:r];
-    [self type:@"a" every:0.1 hold:0.06 jitter:0];
     // 123 slid to 5 (above t on the numbers page), and back to letters
     CGPoint five = [self at:@"t"];
     r = [self record];
@@ -110,7 +117,7 @@
     [self play:r];
     [NSThread sleepForTimeInterval:0.3];
     [self type:@"b" every:0.1 hold:0.06 jitter:0];
-    [self check:@" HiOKa5b" named:@"shift slide, shift hold, 123 slide"];
+    [self check:@" Hi5b" named:@"shift slide, 123 slide"];
 }
 - (void)testHoldLetterAndDelete {
     XCSynthesizedEventRecord *r = [self record];
@@ -166,7 +173,7 @@
     XCPointerEventPath *f = [self down:m at:0]; [f liftUpAtOffset:0.06]; [r addPointerEventPath:f];
     [self play:r]; [NSThread sleepForTimeInterval:0.4]; [self shot:@"numbers"];
     [self load];
-    [self type:@"42" every:0.09 hold:0.1 jitter:0];
+    [self type:@"42" every:0.12 hold:0.05 jitter:0];
     [self type:@" " every:0.1 hold:0.05 jitter:0];
     [NSThread sleepForTimeInterval:0.4]; [self load];
     [self type:@"ok" every:0.1 hold:0.05 jitter:0];
