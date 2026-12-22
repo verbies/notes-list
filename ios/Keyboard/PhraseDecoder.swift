@@ -12,7 +12,7 @@ extension WordModel {
         var cost: Double, wrong: Double, lm: Double
         var rank: Double
         var last: Int                               // the word before this one
-        var done: [Int32]
+        var done: SIMD4<Int32>, count: Int          // the words already finished
         var skipped = false
     }
 
@@ -35,16 +35,19 @@ extension WordModel {
     func phrases(_ taps: [Tap], prev: String?, limit: Int = 4) -> [Phrase] {
         let n = taps.count
         guard ready, n >= 2, n <= 32, cumulative.count == words.count + 1 else { return [] }
-        let costs = taps.map(Self.tapCosts)
+        var costs = taps.map(Self.tapCosts)
+        // Spelling slips, not thumb slips: a vowel for another vowel, c for s or k, and so on
+        if n >= 5 { for i in 0..<n { if let k = KeyGrid.index(taps[i].typed) { for c in Self.soundsLike[k] { costs[i][c] = min(costs[i][c], 3.3) } } } }
         let typed = taps.map { KeyGrid.index($0.typed) ?? 26 }
-        var extra = [Double](repeating: 3.2, count: n)
+        var extra = [Double](repeating: 4.0, count: n)
         for i in 0..<n { for j in [i - 1, i + 1] where j >= 0 && j < n {
             let d = hypot(taps[i].x - taps[j].x, taps[i].y - taps[j].y)
-            if d < 1.15 { extra[i] = min(extra[i], d < 0.5 ? 1.8 : 2.4) }
+            if d < 1.15 { extra[i] = min(extra[i], d < 0.5 ? 2.2 : 3.2) }
         } }
         let first = prev.flatMap { index(of: $0) } ?? -1
         var beams = [[Path]](repeating: [], count: n + 3)
-        beams[0] = [Path(lo: 0, hi: words.count, depth: 0, cost: 0, wrong: 0, lm: 0, rank: 0, last: first, done: [])]
+        var top = [Double](repeating: -.infinity, count: n + 3)
+        beams[0] = [Path(lo: 0, hi: words.count, depth: 0, cost: 0, wrong: 0, lm: 0, rank: 0, last: first, done: .zero, count: 0)]
         let maxWrong = Double(n) * 0.4 + 0.5
         var finals: [Phrase] = []
 
@@ -52,6 +55,8 @@ extension WordModel {
             guard p.wrong <= maxWrong, p.cost <= 6 + Double(n) * 0.9 else { return }
             var q = p
             q.rank = p.lm - p.cost + (p.depth == 0 ? -2 : log(max(1, cumulative[p.hi] - cumulative[p.lo]) / total))
+            if q.rank < top[i] - 11 { return }
+            if q.rank > top[i] { top[i] = q.rank }
             beams[i].append(q)
         }
 
@@ -64,15 +69,16 @@ extension WordModel {
                 let p = beams[i][k]; k += 1
                 // The word so far is a whole word
                 if p.depth > 0, Int(offsets[p.lo + 1] - offsets[p.lo]) == p.depth {
-                    let c = counts[p.lo], several = i < n || !p.done.isEmpty
+                    let c = counts[p.lo], several = i < n || p.count > 0
                     let fine = several ? (p.depth == 1 ? (words[p.lo] == "a" || words[p.lo] == "i") : c >= (p.depth == 2 ? 60_000 : p.depth == 3 ? 6_000 : 2_000)) : c >= 250 && p.depth > 1
                     if fine && !Self.blocked.contains(words[p.lo]) {
                         let lm = p.lm + logP(p.lo, prev: p.last < 0 ? nil : p.last)
                         if i == n {
-                            let all = p.done + [Int32(p.lo)]
-                            finals.append(Phrase(text: all.map { words[Int($0)] }.joined(separator: " "), words: all.count, score: lm - p.cost, cost: p.cost, wrong: p.wrong))
-                        } else if p.done.count < 3 {
-                            var q = Path(lo: 0, hi: words.count, depth: 0, cost: p.cost + 1.6, wrong: p.wrong + 0.35, lm: lm, rank: 0, last: p.lo, done: p.done + [Int32(p.lo)])
+                            let all = (0..<p.count).map { words[Int(p.done[$0])] } + [words[p.lo]]
+                            finals.append(Phrase(text: all.joined(separator: " "), words: all.count, score: lm - p.cost, cost: p.cost, wrong: p.wrong))
+                        } else if p.count < 3 {
+                            var d = p.done; d[p.count] = Int32(p.lo)
+                            var q = Path(lo: 0, hi: words.count, depth: 0, cost: p.cost + 1.3, wrong: p.wrong + 0.35, lm: lm, rank: 0, last: p.lo, done: d, count: p.count + 1)
                             push(i, q)                                      // space missed altogether
                             if taps[i].y > 1.6, i + 1 < n {                 // space hit as x c v b n m
                                 q.cost = p.cost + 0.9 + max(0, 2.3 - taps[i].y) * 5
@@ -90,7 +96,7 @@ extension WordModel {
                         q.wrong += typed[i] == c ? 0 : costs[i][c] <= 0.8 ? 0.25 : costs[i][c] <= 3 ? 0.5 : 1
                         push(i + 1, q)
                     }
-                    var q = p; q.cost += extra[i]; q.wrong += extra[i] < 3 ? 0.5 : 0.75; q.skipped = true
+                    var q = p; q.cost += extra[i]; q.wrong += extra[i] < 3.5 ? 0.5 : 0.75; q.skipped = true
                     push(i + 1, q)                                          // an extra tap
                     if i + 1 < n {                                          // two letters the wrong way round
                         for c in 0..<26 where costs[i + 1][c] < 1 {
@@ -105,12 +111,12 @@ extension WordModel {
                     }
                 }
                 // A letter that never got typed (only from the best paths, one at a time)
-                if !p.skipped, k <= min(settled, 60) || p.depth == 0 {
+                if !p.skipped, k <= min(settled, 30) {
                     let before = p.depth > 0 ? Int(bytes[Int(offsets[p.lo]) + p.depth - 1]) : -1
                     for c in 0..<27 {
                         guard let (a, b) = narrow(p.lo, p.hi, p.depth, c) else { continue }
                         var q = p; q.lo = a; q.hi = b; q.depth += 1; q.skipped = true
-                        q.cost += c == 26 ? 0.6 : c == before ? 0.9 : p.depth == 0 ? 4.2 : 3.0
+                        q.cost += c == 26 ? 0.6 : c == before ? 0.9 : p.depth == 0 ? 4.2 : 3.5
                         q.wrong += c == 26 ? 0.1 : c == before ? 0.5 : 0.75
                         push(i, q)
                     }
@@ -127,12 +133,21 @@ extension WordModel {
         b.sort { $0.rank > $1.rank }
         var seen = Set<Int>(), out: [Path] = []
         for p in b {
-            guard let t = b.first?.rank, p.rank > t - 14, out.count < 140 else { break }
+            guard let t = b.first?.rank, p.rank > t - 11, out.count < 90 else { break }
             var h = Hasher(); h.combine(p.lo); h.combine(p.depth); h.combine(p.done)
             if seen.insert(h.finalize()).inserted { out.append(p) }
         }
         b = out
     }
+
+    private static let soundsLike: [[Int]] = {
+        var r = [[Int]](repeating: [], count: 26)
+        for g in ["aeiou", "iy", "cs", "ck", "sz", "gj", "fv"] {
+            let l = g.utf8.map { Int($0) - 97 }
+            for a in l { for b in l where a != b { r[a].append(b) } }
+        }
+        return r
+    }()
 
     /// What a finished run of letters should have been: one word or several, or nil to leave it as typed.
     /// Needs `match` of it to be right (0.6 = 60%).
@@ -154,7 +169,7 @@ extension WordModel {
         // As if what you typed were a word we've never heard of; longer runs are less and less likely to be one
         let unknown = -(14 + 0.9 * Double(w.count)) - literal
         let next = g.first { $0.text != best.text && $0.text != w }
-        guard best.score > unknown, best.score - (next?.score ?? -.infinity) >= 0.2 else { return nil }
+        guard best.score > unknown, best.words > 1 && (next?.words ?? 1) > 1 || best.score - (next?.score ?? -.infinity) >= 0.2 else { return nil }
         if own > 0 { guard best.score - (log(own / total) - literal) >= 5, !isReal(typed) else { return nil } }
         return best.text
     }
