@@ -8,6 +8,9 @@ enum Layer { case letters, numbers, symbols }
 
 enum ShiftState { case off, on, locked }
 
+/// Fields where the system keyboard changes its bottom row
+enum FieldKind { case text, email, url, web }
+
 enum KeyKind: Equatable {
     case char(String)
     case shift
@@ -126,7 +129,10 @@ struct KBTheme: Codable, Equatable {
     var sound = true
     var lowercase = true
     var autocorrect = true
-    var inline = true
+    var swipe = true            // slide to type
+    var smart = true            // smart punctuation
+    var learnTouch = true       // learn where your thumbs land
+    var hand = "off"            // one-handed: off, left, right
 
     init() {}
     /// Reads older saved settings too, so adding an option never resets your theme
@@ -143,7 +149,10 @@ struct KBTheme: Codable, Equatable {
         sound = (try? c.decode(Bool.self, forKey: .sound)) ?? z.sound
         lowercase = (try? c.decode(Bool.self, forKey: .lowercase)) ?? z.lowercase
         autocorrect = (try? c.decode(Bool.self, forKey: .autocorrect)) ?? z.autocorrect
-        inline = (try? c.decode(Bool.self, forKey: .inline)) ?? z.inline
+        swipe = (try? c.decode(Bool.self, forKey: .swipe)) ?? z.swipe
+        smart = (try? c.decode(Bool.self, forKey: .smart)) ?? z.smart
+        learnTouch = (try? c.decode(Bool.self, forKey: .learnTouch)) ?? z.learnTouch
+        hand = (try? c.decode(String.self, forKey: .hand)) ?? z.hand
     }
     private static let blank = KBTheme()
 
@@ -279,11 +288,12 @@ enum KeyboardLayout {
         "\"": ["„", "“", "”", "«", "»"],
         "0": ["°"],
         "%": ["‰"],
+        ".com": [".net", ".org", ".edu", ".us"],
     ]
 
     /// Builds every key's frame. Bottom row matches the system keyboard without a globe key:
     /// wide 123, emoji, space, clipboard (where the mic is), return.
-    static func keys(m: KBMetrics, layer: Layer, top: CGFloat, entry: Bool) -> [KeyDef] {
+    static func keys(m: KBMetrics, layer: Layer, top: CGFloat, entry: Bool, field: FieldKind = .text) -> [KeyDef] {
         var out: [KeyDef] = []
         let rowY = { (r: Int) -> CGFloat in top + CGFloat(r) * (m.keyH + m.gapV) }
         let rows = layer == .letters ? letters : layer == .numbers ? numbers : symbols
@@ -327,7 +337,13 @@ enum KeyboardLayout {
         } else {
             out.append(KeyDef(kind: .emoji, frame: CGRect(x: m.margin + 1.5 * p, y: y, width: m.kw, height: m.keyH), row: 3))
             let sx = m.margin + 2.5 * p
-            out.append(KeyDef(kind: .space, frame: CGRect(x: sx, y: y, width: clipX - m.gap - sx, height: m.keyH), row: 3))
+            // Email fields get @ and a period, web addresses get . / .com, web search gets a period
+            let extra: [String] = field == .email ? ["@", "."] : field == .url ? [".", "/", ".com"] : field == .web ? ["."] : []
+            let ex = clipX - CGFloat(extra.count) * p
+            out.append(KeyDef(kind: .space, frame: CGRect(x: sx, y: y, width: ex - m.gap - sx, height: m.keyH), row: 3))
+            for (i, c) in extra.enumerated() {
+                out.append(KeyDef(kind: .char(c), frame: CGRect(x: ex + CGFloat(i) * p, y: y, width: m.kw, height: m.keyH), row: 3))
+            }
             out.append(KeyDef(kind: .clip, frame: CGRect(x: clipX, y: y, width: m.kw, height: m.keyH), row: 3))
             out.append(KeyDef(kind: .ret, frame: CGRect(x: retX, y: y, width: right - retX, height: m.keyH), row: 3))
         }

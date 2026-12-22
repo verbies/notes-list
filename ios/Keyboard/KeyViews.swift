@@ -171,7 +171,7 @@ final class AccentPickerView: UIView {
     private(set) var options: [String] = []
     private let cellW: CGFloat
 
-    init(options: [String], key k: CGRect, in bounds: CGRect, cellWidth: CGFloat, palette p: KBPalette) {
+    init(options: [String], key k: CGRect, in bounds: CGRect, cellWidth: CGFloat, palette p: KBPalette, fontSize: CGFloat = 26, start first: Int? = nil) {
         self.options = options
         self.cellW = cellWidth
         let w = CGFloat(options.count) * cellWidth + 12
@@ -188,7 +188,7 @@ final class AccentPickerView: UIView {
         layer.shadowOpacity = p.dark ? 0.35 : 0.22
         layer.shadowRadius = 5
         layer.shadowOffset = CGSize(width: 0, height: 1)
-        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: 10).cgPath
+        layer.shadowPath = UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: w, height: h), cornerRadius: 10).cgPath
         highlight.backgroundColor = p.blue
         highlight.layer.cornerRadius = 7
         highlight.layer.cornerCurve = .continuous
@@ -197,14 +197,14 @@ final class AccentPickerView: UIView {
             let l = UILabel(frame: CGRect(x: 6 + CGFloat(i) * cellWidth, y: 4, width: cellWidth, height: h - 8))
             l.text = o
             l.textAlignment = .center
-            l.font = .systemFont(ofSize: 26)
+            l.font = .systemFont(ofSize: fontSize)
             l.textColor = p.text
             addSubview(l)
             cells.append(l)
         }
         // Start on the option nearest the key, like the system keyboard
         let start = k.midX - x - 6
-        select(Int(max(0, start) / cellWidth), palette: p)
+        select(first ?? Int(max(0, start) / cellWidth), palette: p)
     }
     required init?(coder: NSCoder) { fatalError() }
 

@@ -35,7 +35,9 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     private var lastShiftTap = Date.distantPast
     private var lastSpace = Date.distantPast
     private var typedInNumbers = false
-    private var lastCorrection: (from: String, to: String)?
+    /// `end`: what was typed right after it
+    private struct Correction { var from: String; var to: String; var end = "" }
+    private var lastCorrection: Correction?
     private var prefs = KBPrefs.load()
     private var kb: SharedKB { prefs.kb }
     private var clips: [SharedClip] = []
@@ -87,6 +89,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         toast.clipsToBounds = true
         toast.alpha = 0
         view.addSubview(toast)
+        if let d = UserDefaults.standard.data(forKey: "touchOffsets"), let o = try? JSONDecoder().decode(TouchOffsets.self, from: d) { offsets = o }
     }
 
     /// Ask iOS for our height once the view is in its window (a constraint added earlier is ignored)
@@ -108,32 +111,26 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         loadClips()
         mode = .keys
         entry = .none
-        kbLayer = (textDocumentProxy.keyboardType ?? .default) == .numbersAndPunctuation ? .numbers : .letters
+        resync()
+        readField()
+        kbLayer = startsWithNumbers ? .numbers : .letters
         refreshAll()
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
-        undelayTouches()
+        keysView.undelaySystemTouches()
         writeStatus()
-    }
-
-    private func undelayTouches() {
-        var v: UIView? = view
-        while let cur = v {
-            cur.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false; $0.delaysTouchesEnded = false }
-            v = cur.superview
-        }
-        view.window?.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false; $0.delaysTouchesEnded = false }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let h = desiredHeight()
         if abs((heightC?.constant ?? 0) - h) > 0.5 { heightC?.constant = h }
-        let sig = "\(view.bounds.size)|\(hostInset)|\(mode)|\(entry)|\(kbLayer)|\(kb.sugg)|\(needsInputModeSwitchKey)|\(paletteGen)"
+        let sig = "\(view.bounds.size)|\(hostInset)|\(mode)|\(entry)|\(kbLayer)|\(kb.sugg)|\(needsInputModeSwitchKey)|\(paletteGen)|\(prefs.theme.hand)|\(field)"
         if sig != layoutSig { layoutSig = sig; layoutPanels() }
+        keysView.undelaySystemTouches()
     }
     private var layoutSig = ""
 
@@ -145,15 +142,98 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         updateAppearance()
-        // Our own keystrokes already refreshed everything; only react to cursor moves and field changes
-        if Date().timeIntervalSince(lastOwnEdit) < 0.15 { return }
-        priorCache = nil
+        // iOS reports our own keystrokes back a moment later; only react to cursor moves and field changes
+        if ownEditIsRecent { return }
+        resync()
+        lastSwipe = nil
+        autoSpace = false
+        let f = field
+        readField()
+        if f != field { view.setNeedsLayout() }
         autoCap()
         updateReturn()
         updateSuggestions()
         keysView.shift = shift
         keysView.repaint()
     }
+
+    // MARK: What's before the cursor
+    //
+    // iOS hands a keyboard the text around the cursor a little late. While you type quickly it's missing your last
+    // letters, which used to throw off the key targets, capitals and autocorrect. So the keyboard keeps its own copy,
+    // updated with every key, and only takes iOS's version once you've paused.
+
+    private var mirror: String?
+    private var ownEditIsRecent: Bool { Date().timeIntervalSince(lastOwnEdit) < 0.6 }
+
+    private func contextBefore() -> String {
+        if let m = mirror, ownEditIsRecent { return m }
+        let t = textDocumentProxy.documentContextBeforeInput ?? ""
+        if t != mirror { mirror = t; priorCache = nil }
+        return t
+    }
+
+    private func resync() {
+        mirror = nil
+        wordTaps = []
+        priorCache = nil
+        lastOwnEdit = .distantPast
+    }
+
+    private func insert(_ s: String) {
+        let c = contextBefore()
+        textDocumentProxy.insertText(s)
+        mirror = String((c + s).suffix(400))
+        lastOwnEdit = Date()
+        priorCache = nil
+    }
+
+    private func delete(_ n: Int) {
+        guard n > 0 else { return }
+        var c = contextBefore()
+        for _ in 0..<n { textDocumentProxy.deleteBackward() }
+        c.removeLast(min(n, c.count))
+        mirror = c
+        lastOwnEdit = Date()
+        priorCache = nil
+    }
+
+    private var hasSelection: Bool { !(textDocumentProxy.selectedText ?? "").isEmpty }
+
+    /// Where each letter of the current word was tapped
+    private var wordTaps: [KeyTap] = []
+    /// Those taps, when they still line up with the word (they don't if you've edited it or moved the cursor)
+    private func taps(for w: String) -> [KeyTap] {
+        let l = Array(w.lowercased())
+        guard wordTaps.count == l.count, zip(wordTaps, l).allSatisfy({ $0.tap.typed == $1 }) else { return [] }
+        return wordTaps
+    }
+    private var offsets = TouchOffsets()
+    private var learnedWords = 0
+    private func learnTouch(_ taps: [KeyTap], word: String) {
+        let l = Array(word.lowercased())
+        guard prefs.theme.learnTouch, taps.count == l.count, !taps.isEmpty else { return }
+        offsets.learn(raw: taps.map { ($0.rawX, $0.rawY) }, word: l)
+        keysView.offsets = offsets
+        learnedWords += 1
+        if learnedWords % 20 == 0 { saveOffsets() }
+    }
+    private func saveOffsets() { UserDefaults.standard.set(try? JSONEncoder().encode(offsets), forKey: "touchOffsets") }
+
+    /// The bottom row and starting layer follow the field, like the system keyboard
+    private var field: FieldKind = .text
+    private var startsWithNumbers = false
+    private func readField() {
+        startsWithNumbers = false
+        switch textDocumentProxy.keyboardType ?? .default {
+        case .emailAddress: field = .email
+        case .URL: field = .url
+        case .webSearch: field = .web
+        case .numbersAndPunctuation, .numberPad, .decimalPad, .asciiCapableNumberPad: field = .text; startsWithNumbers = true
+        default: field = .text
+        }
+    }
+
     private var lastOwnEdit = Date.distantPast
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
@@ -227,6 +307,9 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }
     private var fullWidth: CGFloat { width + 2 * hostInset }
 
+    /// One-handed typing: how much narrower the keys get
+    private var handGap: CGFloat { prefs.theme.hand != "off" && fullWidth < 700 && entry == .none ? 68 : 0 }
+
     /// The system emoji keyboard is 42 pt taller than the letters
     static let emojiContent: CGFloat = 305
 
@@ -264,7 +347,16 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
         let inset = hostInset
         var m = KBMetrics(width: b.width + 2 * inset)
-        keysView.xShift = -inset
+        let full = m, hg = handGap
+        if hg > 0 {
+            m = KBMetrics(width: full.width - hg)
+            m.keyH = full.keyH; m.gapV = full.gapV          // narrower, not shorter
+        }
+        keysView.xShift = -inset + (prefs.theme.hand == "right" ? hg : 0)
+        keysView.hand = hg > 0 ? prefs.theme.hand : "off"
+        keysView.field = entry == .none ? field : .text
+        keysView.swipeOn = prefs.theme.swipe
+        keysView.offsets = prefs.theme.learnTouch ? offsets : nil
         bar.fullW = b.width + 2 * inset
         bar.insetX = inset
         emojiPanel.insetX = inset
@@ -284,6 +376,8 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             bar.frame = CGRect(x: 0, y: 0, width: b.width, height: KBMetrics.barHeight)
         }
         keysView.fit = m
+        keysView.handStrip = hg > 0
+            ? CGRect(x: prefs.theme.hand == "right" ? 0 : b.width - hg + inset, y: keysView.top, width: hg - inset, height: m.rowsHeight) : .zero
         emojiPanel.frame = area
         clipPanel.frame = area
         settingsPanel.frame = area
@@ -350,82 +444,75 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     /// Worked out once per keystroke, not on every touch
     private var priorCache: [Character: Double]?
     private func computePriors() -> [Character: Double]? {
-        var prefix = ""
-        let src = entry == .none ? contextBefore() : entryText
-        for ch in src.reversed() {
-            if ch.isLetter || ch == "'" || ch == "’" { prefix.insert(ch, at: prefix.startIndex) } else { break }
-        }
-        return WordModel.shared.nextLetter(after: prefix.lowercased().replacingOccurrences(of: "’", with: "'"))
-    }
-
-    // MARK: Inline prediction (the rest of the word, shown in the text; space accepts it)
-
-    private var inline = ""
-
-    /// Text before the cursor, without the inline prediction
-    private func contextBefore() -> String {
-        let b = textDocumentProxy.documentContextBeforeInput ?? ""
-        return !inline.isEmpty && b.hasSuffix(inline) ? String(b.dropLast(inline.count)) : b
-    }
-
-    private func showInline(_ rest: String) {
-        guard !rest.isEmpty, entry == .none else { return }
-        lastOwnEdit = Date()
-        textDocumentProxy.setMarkedText(rest, selectedRange: NSRange(location: (rest as NSString).length, length: 0))
-        inline = rest
-    }
-
-    private func clearInline() {
-        guard !inline.isEmpty else { return }
-        lastOwnEdit = Date()
-        textDocumentProxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
-        textDocumentProxy.unmarkText()
-        inline = ""
-    }
-
-    private func acceptInline() -> Bool {
-        guard !inline.isEmpty else { return false }
-        lastOwnEdit = Date()
-        textDocumentProxy.unmarkText()
-        inline = ""
-        return true
-    }
-
-    override func selectionWillChange(_ textInput: UITextInput?) {
-        super.selectionWillChange(textInput)
-        if Date().timeIntervalSince(lastOwnEdit) > 0.15 { clearInline() }
+        let w = entry == .none ? currentWord() : Self.trailingWord(entryText)
+        return WordModel.shared.nextLetter(after: w.lowercased().replacingOccurrences(of: "’", with: "'"))
     }
 
     override func viewWillDisappear(_ animated: Bool) {
-        clearInline()
+        saveOffsets()
         super.viewWillDisappear(animated)
     }
 
     func keysGlobe() { advanceToNextInputMode() }
 
-    func keysChar(_ s: String) {
-        lastCorrection = nil
+    func keysHand(_ h: String) {
+        prefs.theme.hand = h
+        prefs.save()
+        settingsPanel.prefs = prefs
+        refreshAll()
+    }
+
+    /// After slide to type, the space goes in only when another word follows (so punctuation sits right after the word)
+    private struct Swiped { var word: String; var leadingSpace: Bool; var others: [String] }
+    private var lastSwipe: Swiped?
+    /// The space added after picking a suggestion disappears if you type punctuation next
+    private var autoSpace = false
+
+    func keysChar(_ raw: String, tap: KeyTap?) {
         if entry != .none {
-            entryText += s
-            if shift == .on { shift = .off; keysView.shift = shift; keysView.repaint() }
+            entryText += raw
+            if shift == .on && !shiftHeld { shift = .off; keysView.shift = shift }
             updateEntry()
             return
         }
-        let isWordChar = s.count == 1 && (s.first!.isLetter || s == "'" || s == "’")
-        if isWordChar {
-            // Typing over the inline prediction replaces it
-            inline = ""
-        } else {
-            clearInline()
-            if ".,!?;:".contains(s) { autocorrectWord() }
+        var s = raw
+        lastCorrection = nil
+        let isWordChar = s.count == 1 && (s.first!.isLetter || s == "'")
+        if lastSwipe != nil {
+            if isWordChar && s != "'" { insert(" "); wordTaps = [] }
+            lastSwipe = nil
         }
-        textDocumentProxy.insertText(s)
-        if shift == .on { shift = .off }
+        if ".,!?;:)".contains(s) && s.count == 1 {
+            if autoSpace && contextBefore().hasSuffix(" ") { delete(1) }
+            else if s != ")" { autocorrectWord() }
+        }
+        autoSpace = false
+        if prefs.theme.smart { s = smart(s) }
+        insert(s)
+        if isWordChar && raw != "'", let tap, tap.tap.typed == Character(raw.lowercased()) { wordTaps.append(tap) }
+        else if raw == "'" { wordTaps.append(KeyTap(rawX: 0, rawY: 0, tap: Tap(x: 0, y: 0, typed: "'"))) }
+        else { wordTaps = [] }
+        if shift == .on && !shiftHeld { shift = .off }
         if kbLayer != .letters {
             typedInNumbers = true
-            if s == "'" { setLayer(.letters); return }
+            if raw == "'" { setLayer(.letters); return }
         }
         afterEdit()
+    }
+
+    /// Curly quotes and long dashes where the field allows them, like Smart Punctuation in iOS
+    private func smart(_ s: String) -> String {
+        let p = textDocumentProxy
+        let last = contextBefore().last
+        let opening = last == nil || last!.isWhitespace || "([{“‘—-/".contains(last!)
+        switch s {
+        case "\"" where (p.smartQuotesType ?? .default) != .no: return opening ? "“" : "”"
+        case "'" where (p.smartQuotesType ?? .default) != .no: return opening ? "‘" : "’"
+        case "-" where (p.smartDashesType ?? .default) != .no && last == "-" && !contextBefore().hasSuffix("--"):
+            delete(1)
+            return "—"
+        default: return s
+        }
     }
 
     func keysDelete(count: Int) {
@@ -434,55 +521,75 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             updateEntry()
             return
         }
-        clearInline()
-        let proxy = textDocumentProxy
-        let before = proxy.documentContextBeforeInput ?? ""
-        if count == 0, let c = lastCorrection, before.hasSuffix(c.to + " ") {
-            // Undo the autocorrection and remember the word, so it isn't corrected again
-            for _ in 0..<(c.to.count + 1) { proxy.deleteBackward() }
-            proxy.insertText(c.from)
-            learn(c.from)
-            lastCorrection = nil
+        autoSpace = false
+        if count == 0 && hasSelection {
+            textDocumentProxy.deleteBackward()
+            resync()
+            lastCorrection = nil; lastSwipe = nil
+            lastOwnEdit = .distantPast
+            return
+        }
+        let before = contextBefore()
+        if count == 0, let c = lastCorrection, before.hasSuffix(c.to + c.end) {
+            revertCorrection(c)
             afterEdit()
             return
         }
         lastCorrection = nil
-        if count > 12 {
+        if count == 0, let sw = lastSwipe, before.hasSuffix(sw.word) {
+            // Backspace after sliding a word takes the whole word
+            delete(sw.word.count + (sw.leadingSpace ? 1 : 0))
+            lastSwipe = nil
+            wordTaps = []
+            afterEdit()
+            return
+        }
+        lastSwipe = nil
+        if count > 20 {
             var n = 0
             var chars = Array(before)
             while let l = chars.last, l.isWhitespace { chars.removeLast(); n += 1 }
             while let l = chars.last, !l.isWhitespace { chars.removeLast(); n += 1 }
-            for _ in 0..<max(1, n) { proxy.deleteBackward() }
+            delete(max(1, n))
+            wordTaps = []
         } else {
-            proxy.deleteBackward()
+            delete(1)
+            if !wordTaps.isEmpty { wordTaps.removeLast() }
         }
         afterEdit()
     }
 
+    private func revertCorrection(_ c: Correction) {
+        delete(c.to.count + c.end.count)
+        insert(c.from)
+        learn(c.from)
+        lastCorrection = nil
+        wordTaps = []
+    }
+
     func keysSpace() {
         if entry != .none { entryText += " "; updateEntry(); return }
-        let proxy = textDocumentProxy
-        if acceptInline() {
-            proxy.insertText(" ")
-            lastSpace = Date()
-            lastCorrection = nil
-            afterEdit()
-            return
-        }
-        let before = proxy.documentContextBeforeInput ?? ""
+        let before = contextBefore()
         let now = Date()
-        let kt = proxy.keyboardType ?? .default
-        if now.timeIntervalSince(lastSpace) < 0.45, before.hasSuffix(" "), let prev = before.dropLast().last,
-           prev.isLetter || prev.isNumber, kt != .URL, kt != .emailAddress {
-            proxy.deleteBackward()
-            proxy.insertText(". ")
+        let kt = textDocumentProxy.keyboardType ?? .default
+        lastSwipe = nil
+        autoSpace = false
+        if now.timeIntervalSince(lastSpace) < 0.7, before.hasSuffix(" "), let prev = before.dropLast().last,
+           prev.isLetter || prev.isNumber || "\")”’'".contains(prev), kt != .URL, kt != .emailAddress {
+            delete(1)
+            insert(". ")
             lastSpace = .distantPast
+            lastCorrection = nil
+            wordTaps = []
             afterEdit()
             return
         }
         lastSpace = now
+        lastCorrection = nil
         autocorrectWord()
-        proxy.insertText(" ")
+        lastCorrection?.end = " "
+        insert(" ")
+        wordTaps = []
         if kbLayer != .letters && typedInNumbers { setLayer(.letters); return }
         afterEdit()
     }
@@ -494,18 +601,62 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         case .clipText: entryText += "\n"; updateEntry(); return
         case .none: break
         }
-        clearInline()
+        lastSwipe = nil
+        autoSpace = false
+        lastCorrection = nil
         autocorrectWord()
-        textDocumentProxy.insertText("\n")
+        insert("\n")
+        lastCorrection = nil
+        wordTaps = []
+        if kbLayer != .letters && typedInNumbers { setLayer(.letters); return }
         afterEdit()
     }
 
-    func keysShift() {
+    func keysSwipe(_ path: [(x: Double, y: Double)]) {
+        let inEntry = entry != .none
+        let before = inEntry ? entryText : contextBefore()
+        var prev = Self.trailingWord(before).lowercased()
+        if prev.isEmpty { prev = previousWord() ?? "" }
+        let found = WordModel.shared.decodeSwipe(path, prev: prev.isEmpty ? nil : prev, limit: 5)
+            .filter { !WordModel.blocked.contains($0) }
+        guard !found.isEmpty else { return }
+        let needsSpace = before.last.map { !$0.isWhitespace && !"([{“‘\"'—-/@#".contains($0) } ?? false
+        let cased = found.map { w -> String in
+            var c = w == "i" ? "I" : w.hasPrefix("i'") ? "I" + w.dropFirst() : (WordModel.shared.properCase[w] ?? w)
+            if shift == .locked { c = c.uppercased() } else if shift == .on { c = c.prefix(1).uppercased() + c.dropFirst() }
+            return c
+        }
+        if shift == .on && !shiftHeld { shift = .off }
+        if inEntry {
+            entryText += (needsSpace ? " " : "") + cased[0]
+            updateEntry()
+            return
+        }
+        lastCorrection = nil
+        autoSpace = false
+        insert((needsSpace ? " " : "") + cased[0])
+        lastSwipe = Swiped(word: cased[0], leadingSpace: needsSpace, others: Array(cased.dropFirst()))
+        wordTaps = []
+        afterEdit()
+    }
+
+    private var shiftHeld = false
+    func keysShiftDown() {
         let now = Date()
         if shift == .locked { shift = .off }
-        else if shift == .on && now.timeIntervalSince(lastShiftTap) < 0.32 { shift = .locked }
+        else if now.timeIntervalSince(lastShiftTap) < 0.32 { shift = .locked }      // double-tap, whichever way it started
         else { shift = shift == .off ? .on : .off }
         lastShiftTap = now
+        shiftHeld = true
+        keysView.shift = shift
+        keysView.repaint()
+    }
+
+    func keysShiftUp(chorded: Bool) {
+        shiftHeld = false
+        guard chorded, shift == .on else { return }
+        shift = .off
+        autoCap()
         keysView.shift = shift
         keysView.repaint()
     }
@@ -515,7 +666,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     private func setLayer(_ l: Layer) {
         kbLayer = l
         typedInNumbers = false
-        if l == .letters { autoCap() }
+        if l == .letters && !shiftHeld { autoCap() }
         keysView.layer_ = l
         keysView.shift = shift
         keysView.reload()
@@ -537,6 +688,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }
 
     func keysTrackpad(_ steps: Int) {
+        lastCorrection = nil; lastSwipe = nil; autoSpace = false
         textDocumentProxy.adjustTextPosition(byCharacterOffset: steps)
     }
 
@@ -559,15 +711,14 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }
 
     func keysTrackpadActive(_ on: Bool) {
-        if on { clearInline() }
         UIView.animate(withDuration: 0.15) { self.bar.alpha = on ? 0 : 1 }
-        if !on { lastOwnEdit = .distantPast; afterEdit() }
+        // The cursor has moved: forget what we knew and read the text again
+        if !on { resync(); autoCap(); updateSuggestions(); keysView.shift = shift; keysView.repaint() }
     }
 
     private func afterEdit() {
-        lastOwnEdit = Date()
         priorCache = nil
-        autoCap()
+        if !shiftHeld { autoCap() }
         updateReturn()
         updateSuggestions()
         keysView.shift = shift
@@ -584,7 +735,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         }
         guard entry == .none, shift != .locked else { return }
         let proxy = textDocumentProxy
-        let before = proxy.documentContextBeforeInput ?? ""
+        let before = contextBefore()
         var on = false
         switch proxy.autocapitalizationType ?? .sentences {
         case .none: on = false
@@ -593,7 +744,11 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         default:
             let trimmed = before.trimmingCharacters(in: .whitespaces)
             if before.isEmpty || before.hasSuffix("\n") || trimmed.isEmpty { on = true }
-            else if before.hasSuffix(" "), let l = trimmed.last, ".!?".contains(l) { on = true }
+            else if before.last?.isWhitespace == true {
+                // Look past closing quotes and brackets: he said "no." Then
+                let end = trimmed.reversed().drop { "\"”’')]".contains($0) }.first
+                if let end, ".!?".contains(end) { on = true }
+            }
         }
         shift = on ? .on : .off
     }
@@ -623,7 +778,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             }
             keysView.returnTitle = t
             keysView.returnBlue = blue
-            keysView.returnDimmed = (proxy.enablesReturnKeyAutomatically ?? false) && !proxy.hasText
+            keysView.returnDimmed = (proxy.enablesReturnKeyAutomatically ?? false) && !proxy.hasText && contextBefore().isEmpty
         }
     }
 
@@ -639,13 +794,21 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         "itll": "it'll", "shes": "she's", "hes": "he's", "lets": "", "i'm": "I'm", "i'll": "I'll", "i'd": "I'd", "i've": "I've",
     ]
 
-    private func currentWord() -> String {
-        let before = contextBefore()
-        var w = ""
-        for ch in before.reversed() {
-            if ch.isLetter || ch == "'" || ch == "’" { w.insert(ch, at: w.startIndex) } else { break }
-        }
-        return w
+    private static func trailingWord(_ t: String) -> String {
+        var w: [Character] = []
+        for ch in t.reversed() { if ch.isLetter || ch == "'" || ch == "’" { w.append(ch) } else { break } }
+        return String(w.reversed())
+    }
+    private func currentWord() -> String { Self.trailingWord(contextBefore()) }
+
+    /// The word before the current one, if it's in the same sentence
+    private func previousWord() -> String? {
+        let t = contextBefore()
+        var rest = t.dropLast(Self.trailingWord(t).count)
+        guard rest.last == " " else { return nil }
+        while rest.last == " " { rest = rest.dropLast() }
+        let w = Self.trailingWord(String(rest.suffix(40))).lowercased().replacingOccurrences(of: "’", with: "'")
+        return w.isEmpty ? nil : w
     }
 
     private func matchCase(_ s: String, like w: String) -> String {
@@ -728,33 +891,45 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         if let proper = WordModel.shared.properCase[lw] { return w == lw && proper != w ? proper : nil }
         if WordModel.shared.protectedLower.contains(lw) || checkerValid.contains(lw) { return nil }
         if w.contains(where: { $0.isNumber }) || w.dropFirst().contains(where: { $0.isUppercase }) || looksLikeName(w) { return nil }
-        if let f = WordModel.shared.correction(for: lw, extra: guessCache[lw] ?? []) { return matchCase(f, like: w) }
+        let t = taps(for: w).map(\.tap)
+        if let f = WordModel.shared.correction(for: lw, taps: t, prev: previousWord(), isReal: { [weak self] in self?.appleKnows($0) ?? true }) {
+            return matchCase(f, like: w)
+        }
         // Two words run together, or joined by B/V/N/C/M hit instead of space
-        if let sp = WordModel.shared.split(lw) {
+        if let sp = WordModel.shared.split(lw, taps: t) {
             let fixed = matchCase(sp, like: w).split(separator: " ").map { $0 == "i" ? "I" : String($0) }.joined(separator: " ")
             return fixed
         }
         return nil
     }
 
+    /// Apple's spell checker, asked on the spot (only for rare words, so it's seldom needed)
+    private func appleKnows(_ w: String) -> Bool {
+        checker.rangeOfMisspelledWord(in: w, range: NSRange(location: 0, length: (w as NSString).length), startingAt: 0,
+                                      wrap: false, language: lang).location == NSNotFound
+    }
+
     private func autocorrectWord() {
         let w = currentWord()
-        guard !w.isEmpty else { return }
+        guard !w.isEmpty, !hasSelection else { return }
+        let mine = taps(for: w)
         let lw = w.lowercased()
         // Your Text Replacements first, exactly like the system keyboard
         if let r = replacements[lw] {
-            for _ in 0..<w.count { textDocumentProxy.deleteBackward() }
-            textDocumentProxy.insertText(r)
-            lastCorrection = (w, r)
+            delete(w.count)
+            insert(r)
+            lastCorrection = Correction(from: w, to: r)
             return
         }
         guard let f = correction(for: w), f != w else {
-            if autocorrectAllowed && !isKnown(lw) && w.count >= 2 { noteKept(w) }
+            if isKnown(lw) { learnTouch(mine, word: lw) }
+            else if autocorrectAllowed && w.count >= 2 { noteKept(w) }
             return
         }
-        for _ in 0..<w.count { textDocumentProxy.deleteBackward() }
-        textDocumentProxy.insertText(f)
-        lastCorrection = (w, f)
+        delete(w.count)
+        insert(f)
+        lastCorrection = Correction(from: w, to: f)
+        learnTouch(mine, word: f)
     }
 
     // MARK: Suggestions bar (predictions only appear here; nothing you type changes while you type it)
@@ -770,11 +945,16 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         suggGen += 1
         let gen = suggGen
         suggWork?.cancel()
-        if w.isEmpty {
+        if let sw = lastSwipe {
+            // Other words that slide could have been
             if showBar {
-                barItems = shift == .on && kbLayer == .letters ? ["I", "The", "I'm"] : ["", "", ""]
+                barItems = Array((sw.others + ["", "", ""]).prefix(3))
                 bar.set(barItems, literal: false, highlight: nil)
             }
+            return
+        }
+        if w.isEmpty {
+            if showBar { showNextWords() }
             return
         }
         let lw = w.lowercased()
@@ -814,21 +994,48 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         suggQueue.asyncAfter(deadline: .now() + 0.09, execute: work)
     }
 
+    /// Between words: what usually comes next. Right after a correction, the first slot puts back what you typed.
+    private func showNextWords() {
+        let up = shift != .off && kbLayer == .letters
+        var next: [String] = []
+        if let p = previousWord() { next = WordModel.shared.following(p, limit: 3) }
+        for d in up ? ["I", "the", "I'm"] : ["the", "I", "and"] where next.count < 3 && !next.contains(d) && !(contextBefore().isEmpty && !up) { next.append(d) }
+        next = next.map { $0 == "i" ? "I" : up ? $0.prefix(1).uppercased() + $0.dropFirst() : (WordModel.shared.properCase[$0] ?? $0) }
+        if let c = lastCorrection, c.end == " " {
+            barItems = [c.from] + Array((next + ["", ""]).prefix(2))
+            bar.set(barItems, literal: true, highlight: nil)
+        } else {
+            barItems = Array((next + ["", "", ""]).prefix(3))
+            bar.set(barItems, literal: false, highlight: nil)
+        }
+    }
+
     private func pickSuggestion(_ i: Int) {
         guard i < barItems.count, !barItems[i].isEmpty else { return }
         keysFeedback()
-        clearInline()
         let w = currentWord()
-        let proxy = textDocumentProxy
-        if bar.literal && i == 0 {
-            if !isKnown(w.lowercased()) { learn(w) }
-            proxy.insertText(" ")
-        } else {
-            for _ in 0..<w.count { proxy.deleteBackward() }
-            proxy.insertText(barItems[i] + " ")
+        if let sw = lastSwipe {
+            delete(sw.word.count)
+            insert(barItems[i])
+            lastSwipe = Swiped(word: barItems[i], leadingSpace: sw.leadingSpace, others: sw.others.map { $0 == barItems[i] ? sw.word : $0 })
+            afterEdit()
+            return
         }
+        if let c = lastCorrection, w.isEmpty, bar.literal, i == 0 {
+            revertCorrection(c)
+            insert(" ")
+        } else if bar.literal && i == 0 {
+            if !isKnown(w.lowercased()) { learn(w) }
+            insert(" ")
+        } else {
+            delete(w.count)
+            insert(barItems[i] + " ")
+        }
+        if shift == .on { shift = .off }
+        wordTaps = []
         lastCorrection = nil
-        lastSpace = Date()
+        autoSpace = true
+        lastSpace = .distantPast
         afterEdit()
     }
 
@@ -837,13 +1044,13 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     func emojiPicked(_ e: String) { insertEmoji(e) }
 
     private func insertEmoji(_ e: String) {
-        clearInline()
-        textDocumentProxy.insertText(e)
+        insert(e)
+        wordTaps = []; lastSwipe = nil; autoSpace = false; lastCorrection = nil
         EmojiMemory.use(e)
         keysFeedback()
     }
 
-    func emojiDelete(repeating: Bool) { textDocumentProxy.deleteBackward(); keysFeedback() }
+    func emojiDelete(repeating: Bool) { delete(1); wordTaps = []; lastSwipe = nil; keysFeedback() }
     func emojiABC() { mode = .keys; refreshAll() }
     func panelFeedback() { keysFeedback() }
 
@@ -860,8 +1067,8 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         } else {
             if copy { showToast("Copying needs Allow Full Access, so it was typed") }
             // insertText keeps every line break and space exactly as saved
-            clearInline()
-            textDocumentProxy.insertText(c.text)
+            insert(c.text)
+            wordTaps = []; lastSwipe = nil; autoSpace = false; lastCorrection = nil
             mode = .keys
             refreshAll()
         }
@@ -958,7 +1165,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         }
         showToast(added > 0 ? "Imported \(added) paste item\(added == 1 ? "" : "s")" : "Already up to date")
     }
-    func clipBackspace(repeating: Bool) { textDocumentProxy.deleteBackward(); keysFeedback() }
+    func clipBackspace(repeating: Bool) { delete(1); wordTaps = []; lastSwipe = nil; keysFeedback() }
 
     private func titleDone() {
         if clipFlow == .typed {

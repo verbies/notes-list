@@ -167,7 +167,7 @@ extension WordModel {
                 for j in 1...m {
                     let c = Int(bytes[s + j - 1])
                     let dbl = j > 1 && bytes[s + j - 1] == bytes[s + j - 2]
-                    d[j] = d[j - 1] + (c == 26 ? 0.6 : dbl ? 1.4 : j == 1 ? 4.6 : 3.4)
+                    d[j] = d[j - 1] + (c == 26 ? 0.6 : dbl ? 0.9 : j == 1 ? 4.6 : 3.4)
                     w[j] = w[j - 1] + (c == 26 ? 0.1 : dbl ? 0.5 : 0.75)
                 }
                 var dead = false
@@ -183,7 +183,7 @@ extension WordModel {
                         let e = d[up + j] + extra[i - 1]
                         if e < best { best = e; bw = w[up + j] + extraW[i - 1] }
                         let dbl = j > 1 && bytes[s + j - 1] == bytes[s + j - 2]
-                        let miss = d[cur + j - 1] + (c == 26 ? 0.6 : dbl ? 1.4 : 3.4)
+                        let miss = d[cur + j - 1] + (c == 26 ? 0.6 : dbl ? 0.9 : 3.4)
                         if miss < best { best = miss; bw = w[cur + j - 1] + (c == 26 ? 0.1 : dbl ? 0.5 : 0.75) }
                         if i > 1 && j > 1 {
                             let p = Int(bytes[s + j - 2])

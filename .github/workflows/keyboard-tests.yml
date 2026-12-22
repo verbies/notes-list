@@ -17,3 +17,30 @@ jobs:
           mkdir -p out && cp ios/Keyboard/{words,protected,pairs}.txt out/
           swiftc -O -o out/typing ios/Keyboard/WordModel.swift ios/Keyboard/TypingEngine.swift ios/Tests/engine/main.swift
           ./out/typing -v
+
+  phone:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Type on the real keyboard in the simulator
+        working-directory: ios/Tests
+        run: |
+          best=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$best" ]; then sudo xcode-select -s "$best/Contents/Developer"; fi
+          brew install xcodegen >/dev/null
+          xcodegen generate
+          xcrun simctl list devices available | grep -i iphone || true
+          id=$(xcrun simctl list devices available | grep -i 'iphone duo' | grep -oE '[0-9A-F-]{36}' | head -1)
+          [ -z "$id" ] && id=$(xcrun simctl list devices available | grep -E 'iPhone' | grep -oE '[0-9A-F-]{36}' | tail -1)
+          echo "device $id"
+          set +e
+          xcodebuild test -project KeyboardTests.xcodeproj -scheme Harness -destination "id=$id" -resultBundlePath res.xcresult > test.log 2>&1
+          code=$?
+          grep -E 'error:|RESULT |Test Case.*(passed|failed)|TEST (SUCC|FAIL)|crash' test.log | sort -u | head -120
+          [ $code -ne 0 ] && tail -30 test.log
+          xcrun xcresulttool export attachments --path res.xcresult --output-path shots || true
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: ios/Tests/shots }
