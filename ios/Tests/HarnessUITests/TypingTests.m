@@ -159,7 +159,8 @@
         && [self tapIn:st labels:@[@"Add New Keyboard"]] && [self tapIn:st labels:@[@"KBTest", @"Harness"]];
     NSLog(@"RESULT TRACE keyboard turned on: %d", ok);
     [self shot:@"settings"];
-    [st terminate];
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    [NSThread sleepForTimeInterval:2];
 }
 - (void)testRealKeyboard {
     [self turnOnKeyboard];
