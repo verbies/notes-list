@@ -9,6 +9,7 @@ protocol ClipPanelDelegate: AnyObject {
     func clipEditText(_ c: SharedClip)
     func clipMoveTop(_ c: SharedClip)
     func clipSettings()
+    func clipImport()
     func clipABC()
     func clipBackspace(repeating: Bool)
     func panelFeedback()
@@ -167,6 +168,7 @@ final class ClipPanel: UIView, UICollectionViewDataSource, UICollectionViewDeleg
             showMenu(title: "New paste item", [
                 ("From what you copied", "doc.on.clipboard", palette.text, { [weak self] in self?.delegate?.clipNewFromClipboard() }),
                 ("Type it in", "keyboard", palette.text, { [weak self] in self?.delegate?.clipNewTyped() }),
+                ("Import from the Notes app", "square.and.arrow.down", palette.text, { [weak self] in self?.delegate?.clipImport() }),
                 ("Cancel", "xmark", palette.sub, {}),
             ])
         } else {

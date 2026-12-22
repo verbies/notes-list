@@ -410,6 +410,7 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 .kbpv.accent .kbb{background:color-mix(in srgb,var(--ac) 24%,transparent);color:var(--ac)}
 .kbpv.accent .kbb small{color:color-mix(in srgb,var(--ac) 70%,transparent)}
 .clio{margin:8px 0 4px}
+.sfoot{color:var(--tx3);font-size:12.5px;line-height:1.4;padding:2px 6px 10px}
 .kbst-ok{color:#30d158!important}.kbst-warn{color:#f0b25a!important}
 .cll .cladd{color:var(--ac);font-weight:500}.cll .cladd i{font-size:20px}
 .kbpv .kbb{cursor:pointer;-webkit-tap-highlight-color:transparent}.kbpv .kbb:active{filter:brightness(1.25)}
@@ -518,7 +519,8 @@ body.fullbody{display:block;padding:0;overflow:hidden;position:fixed;inset:0}
 <div class="grp"><button class="row" id="kbSetup"><i class="ti ti-keyboard"></i><span class="rt"><span>Set up the Notes keyboard</span><small id="kbSt">Keyboards › turn on Notes and Allow Full Access</small></span><i class="ti ti-chevron-right"></i></button></div>
 <div class="sh"><span>Paste items</span><button class="lnk b" id="clAdd">Add</button></div>
 <div class="grp cll" id="clList"></div>
-<div class="shrow clio"><button class="pbtn" id="clExp"><i class="ti ti-upload"></i><span>Export</span></button><button class="pbtn" id="clImp"><i class="ti ti-download"></i><span>Import</span></button></div>
+<div class="shrow clio"><button class="pbtn" id="clExp"><i class="ti ti-upload"></i><span>Copy for keyboard</span></button><button class="pbtn" id="clImp"><i class="ti ti-download"></i><span>Import</span></button></div>
+<div class="sfoot" id="clHint">Tap Copy for keyboard, then in the keyboard's paste panel tap ＋ New › Import from the Notes app.</div>
 <div class="sh"><span>Paste grid</span></div>
 <div class="kbpv" id="kbpv"></div>
 <div class="grp">
@@ -1418,7 +1420,7 @@ q('#clPaste').onclick=async()=>{try{const t=await navigator.clipboard.readText()
 const CLTAG='NOTES-PASTES-1:';
 const b64e=s=>{const b=new TextEncoder().encode(s);let r='';for(let i=0;i<b.length;i+=8192)r+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(r)};
 const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
-q('#clExp').onclick=async()=>{if(!S.clips.length)return toast('No paste items to export');try{await navigator.clipboard.writeText(CLTAG+b64e(JSON.stringify({clips:S.clips.map(c=>({id:String(c.id),title:c.title,text:c.text}))})));toast(`Copied ${S.clips.length} paste item${S.clips.length===1?'':'s'}`)}catch(e){toast('Couldn\'t copy to the clipboard')}};
+q('#clExp').onclick=async()=>{if(!S.clips.length)return toast('No paste items to export');try{await navigator.clipboard.writeText(CLTAG+b64e(JSON.stringify({clips:S.clips.map(c=>({id:String(c.id),title:c.title,text:c.text}))})));toast(`Copied ${S.clips.length} paste item${S.clips.length===1?'':'s'}. Now open the keyboard: ＋ New › Import from the Notes app`)}catch(e){toast('Couldn\'t copy to the clipboard')}};
 q('#clImp').onclick=async()=>{let t='';try{t=(await navigator.clipboard.readText()||'').trim()}catch(e){return toast('Couldn\'t read the clipboard')}
 if(!t.startsWith(CLTAG))return toast('Copy an export first, then tap Import');let o;try{o=JSON.parse(b64d(t.slice(CLTAG.length)))}catch(e){return toast('That export couldn\'t be read')}
 let n=0;(o.clips||[]).forEach(c=>{if(c&&typeof c.text==='string'&&!S.clips.some(x=>x.title===c.title&&x.text===c.text)){S.clips.push({id:String(c.id||nid()),title:String(c.title||'Paste'),text:c.text});n++}});

@@ -117,6 +117,12 @@ final class SettingsPanel: UIView {
                 self.changed { $0.theme.textSize = ["s", "m", "l"][i] } },
             accentRow(t.accent),
         ])
+        let stats = UILabel()
+        stats.text = "This session: \(KeysView.pressed) key presses · \(KeysView.recovered) cancelled by iOS and typed anyway"
+        stats.font = .systemFont(ofSize: 12)
+        stats.textColor = palette.sub
+        stats.numberOfLines = 0
+        stats.textAlignment = .center
         let reset = UIButton(type: .system)
         reset.setTitle("Reset to the Apple look", for: .normal)
         reset.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
@@ -124,6 +130,7 @@ final class SettingsPanel: UIView {
         reset.heightAnchor.constraint(equalToConstant: 44).isActive = true
         reset.addAction(UIAction { _ in self.changed { $0.theme = KBTheme() } }, for: .touchUpInside)
         stack.addArrangedSubview(reset)
+        stack.addArrangedSubview(stats)
     }
 
     private func section(_ s: String) {

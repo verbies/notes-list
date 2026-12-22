@@ -37,7 +37,8 @@ final class KeyCapView: UIView {
         if let symbol {
             let key = "\(symbol)|\(symbolPoint)|\(symbolWeight.rawValue)"
             if Self.images[key] == nil {
-                Self.images[key] = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: symbolPoint, weight: symbolWeight))
+                Self.images[key] = symbol == "custom.smiley" ? Self.smiley(symbolPoint)
+                    : UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: symbolPoint, weight: symbolWeight))
             }
             icon.image = Self.images[key]
             icon.isHidden = false
@@ -63,6 +64,28 @@ final class KeyCapView: UIView {
 
     private var radius: CGFloat = 9
     private var pill = false
+
+    /// Apple's emoji key: a solid white face with the eyes and smile cut out (drawn here so it's always filled)
+    static func smiley(_ size: CGFloat) -> UIImage {
+        let d = size * 1.05
+        let img = UIGraphicsImageRenderer(size: CGSize(width: d, height: d)).image { ctx in
+            let c = ctx.cgContext
+            c.setFillColor(UIColor.black.cgColor)
+            c.fillEllipse(in: CGRect(x: 0, y: 0, width: d, height: d))
+            c.setBlendMode(.clear)
+            let ew = d * 0.12, eh = d * 0.2
+            c.fillEllipse(in: CGRect(x: d * 0.3 - ew / 2, y: d * 0.27, width: ew, height: eh))
+            c.fillEllipse(in: CGRect(x: d * 0.7 - ew / 2, y: d * 0.27, width: ew, height: eh))
+            let mouth = UIBezierPath()
+            mouth.move(to: CGPoint(x: d * 0.22, y: d * 0.55))
+            mouth.addCurve(to: CGPoint(x: d * 0.78, y: d * 0.55), controlPoint1: CGPoint(x: d * 0.3, y: d * 0.86), controlPoint2: CGPoint(x: d * 0.7, y: d * 0.86))
+            mouth.addCurve(to: CGPoint(x: d * 0.22, y: d * 0.55), controlPoint1: CGPoint(x: d * 0.62, y: d * 0.6), controlPoint2: CGPoint(x: d * 0.38, y: d * 0.6))
+            mouth.close()
+            c.addPath(mouth.cgPath)
+            c.fillPath()
+        }
+        return img.withRenderingMode(.alwaysTemplate)
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

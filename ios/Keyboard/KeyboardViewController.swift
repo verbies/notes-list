@@ -728,8 +728,13 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         if let proper = WordModel.shared.properCase[lw] { return w == lw && proper != w ? proper : nil }
         if WordModel.shared.protectedLower.contains(lw) || checkerValid.contains(lw) { return nil }
         if w.contains(where: { $0.isNumber }) || w.dropFirst().contains(where: { $0.isUppercase }) || looksLikeName(w) { return nil }
-        guard let f = WordModel.shared.correction(for: lw, extra: guessCache[lw] ?? []) else { return nil }
-        return matchCase(f, like: w)
+        if let f = WordModel.shared.correction(for: lw, extra: guessCache[lw] ?? []) { return matchCase(f, like: w) }
+        // Two words run together, or joined by B/V/N/C/M hit instead of space
+        if let sp = WordModel.shared.split(lw) {
+            let fixed = matchCase(sp, like: w).split(separator: " ").map { $0 == "i" ? "I" : String($0) }.joined(separator: " ")
+            return fixed
+        }
+        return nil
     }
 
     private func autocorrectWord() {
@@ -913,6 +918,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }
 
     func clipABC() { mode = .keys; refreshAll() }
+    func clipImport() { importPastes() }
 
     // MARK: Export / import paste items and settings (through the clipboard, to carry them to a new install)
 

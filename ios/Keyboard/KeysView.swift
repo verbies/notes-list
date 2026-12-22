@@ -53,6 +53,7 @@ final class KeysView: UIView {
     private final class Track {
         var key: Int
         let start = CACurrentMediaTime()
+        var origin: CGPoint = .zero
         var lp: Timer?
         var rep: Timer?
         var repCount = 0
@@ -104,8 +105,10 @@ final class KeysView: UIView {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard super.point(inside: point, with: event) else { return false }
         if !globePop.isHidden && globePop.frame.contains(point) { return true }
+        // No dead zone above the top row: a tap that lands a little high still types the key below it,
+        // and only the upper part of the suggestions bar belongs to the bar
         let hasBar = top > KBMetrics.topNoBar + 1
-        return point.y >= top - metrics.gapV / 2 - (hasBar ? 0 : 12)
+        return point.y >= top - (hasBar ? 16 : 30)
     }
 
     private var upper: Bool { shift != .off }
@@ -142,7 +145,7 @@ final class KeysView: UIView {
             let t = l == .numbers ? "123" : l == .symbols ? "#+=" : "ABC"
             c.configure(kind: k.kind, title: t, symbol: nil, font: .systemFont(ofSize: 16 + d, weight: w), palette: p, pressed: pressed)
         case .emoji:
-            c.configure(kind: k.kind, title: nil, symbol: "face.smiling.fill", symbolPoint: 20.5, symbolWeight: .regular, font: .systemFont(ofSize: 16), palette: p, pressed: pressed)
+            c.configure(kind: k.kind, title: nil, symbol: "custom.smiley", symbolPoint: 20.5, symbolWeight: .regular, font: .systemFont(ofSize: 16), palette: p, pressed: pressed)
         case .clip:
             c.configure(kind: k.kind, title: nil, symbol: "doc.on.clipboard", symbolPoint: 19, symbolWeight: .regular, font: .systemFont(ofSize: 16), palette: p, pressed: pressed)
         }
@@ -178,7 +181,8 @@ final class KeysView: UIView {
             let f = keys[sp].frame
             let wideX = pt.x >= f.minX - metrics.gap && pt.x <= f.maxX + metrics.gap
             if r == 3 && wideX && pt.x >= f.minX - metrics.gap * 0.95 && pt.x <= f.maxX + metrics.gap * 0.95 { return sp }
-            if r == 2 && pt.x >= f.minX && pt.x <= f.maxX && pt.y > f.minY - metrics.gapV * 0.75 { return sp }
+            // ...and reaches all the way up to the bottom edges of Z X C V B N M
+            if r == 2 && pt.x >= f.minX && pt.x <= f.maxX && pt.y > f.minY - metrics.gapV { return sp }
         }
         guard let b = best, layer_ == .letters, isChar(b), let priors = delegate?.keysLetterPriors() else { return best }
         let sx = metrics.pitch * 0.38, sy = rowH * 0.38
@@ -197,8 +201,19 @@ final class KeysView: UIView {
 
     // MARK: Touches
 
+    /// How many key presses iOS cancelled mid-tap that were typed anyway (shown in the keyboard's settings)
+    static var recovered = 0
+    static var pressed = 0
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches {
+        // Forget any press that never got an end (iOS can drop one), so it can't type later by surprise
+        let now = CACurrentMediaTime()
+        for (id, tr) in tracks where now - tr.start > 2.5 && !tr.trackpad && !tr.accent && !tr.globe && tr.rep == nil {
+            tr.stop(); tracks[id] = nil
+        }
+        // Two fingers landing in the same instant: handle them in the order they touched down, left to right on ties
+        let ordered = touches.sorted { $0.timestamp != $1.timestamp ? $0.timestamp < $1.timestamp : $0.location(in: self).x < $1.location(in: self).x }
+        for t in ordered {
             let pt = t.location(in: self)
             if !globePop.isHidden {
                 if globePop.frame.contains(pt) { globePop.isHidden = true; delegate?.keysGlobe(); continue }
@@ -215,7 +230,9 @@ final class KeysView: UIView {
                 tr.done = true
             }
             let tr = Track(key: i)
+            tr.origin = pt
             tracks[ObjectIdentifier(t)] = tr
+            Self.pressed += 1
             begin(tr, touch: t)
         }
     }
@@ -305,7 +322,9 @@ final class KeysView: UIView {
                     tr.lastY += CGFloat(lines) * 22
                     for _ in 0..<abs(lines) { delegate?.keysTrackpadLine(lines > 0 ? 1 : -1) }
                 }
-            } else if case .char = keys[tr.key].kind, let j = keyIndex(at: pt), j != tr.key, case .char(let s) = keys[j].kind {
+            } else if case .char = keys[tr.key].kind,
+                      hypot(pt.x - tr.origin.x, pt.y - tr.origin.y) > metrics.pitch * 0.6,   // a thumb rolling as it lifts keeps its key
+                      let j = keyIndex(at: pt), j != tr.key, case .char(let s) = keys[j].kind {
                 if !palette.popups { paint(tr.key, pressed: false); paint(j, pressed: true) }
                 tr.key = j
                 if palette.popups { showPopup(j) }
@@ -328,11 +347,19 @@ final class KeysView: UIView {
         }
     }
 
+    /// iOS sometimes cancels a touch partway (its own gesture checks), which used to drop the letter.
+    /// A quick tap that gets cancelled is still a key press, so it's typed.
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         for t in touches {
             guard let tr = tracks.removeValue(forKey: ObjectIdentifier(t)) else { continue }
             tr.stop()
-            finishVisuals(tr)
+            if !tr.done && !tr.accent && !tr.trackpad && !tr.globe && tr.key < keys.count && Self.rollsOver(keys[tr.key].kind)
+                && CACurrentMediaTime() - tr.start < 0.6 {
+                Self.recovered += 1
+                commit(tr)
+            } else {
+                finishVisuals(tr)
+            }
         }
     }
 

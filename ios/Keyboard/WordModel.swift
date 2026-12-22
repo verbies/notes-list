@@ -157,7 +157,10 @@ final class WordModel {
         guard w.count >= 3, count(w) == 0, !protectedLower.contains(w) else { return nil }
         let chars = Array(w)
         var scored: [String: Double] = [:]
+        var slipWeight: [String: Double] = [:]      // how much of the word was mistyped, for the 80% rule
         func consider(_ c: String, cost: Double, minCount: Double = 1000) {
+            let wgt = cost <= 1.1 ? 0.5 : cost < 2 ? 1.0 : Double(editDistance(w, c))
+            if wgt < (slipWeight[c] ?? .infinity) { slipWeight[c] = wgt }
             let n = count(c)
             guard n >= minCount else { return }
             let s = log(n) - cost * 2.2
@@ -196,7 +199,41 @@ final class WordModel {
         let ranked = scored.sorted { $0.value > $1.value }
         guard let best = ranked.first else { return nil }
         if ranked.count > 1 && best.value - ranked[1].value < log(3) { return nil }   // too close to call
+        // Only when you're at least 80% of the way to the word: a neighbouring key, swapped letters or a missed
+        // double letter count as half a mistake, any other slip as a whole one
+        let typedRight = 1 - (slipWeight[best.key] ?? 1) / Double(max(w.count, best.key.count))
+        guard typedRight >= 0.8 else { return nil }
         return best.key
+    }
+
+    /// Two words run together ("iam", "seeyou") or joined by a bottom-row letter hit instead of space
+    /// ("thisbis", "seevyou"): split them when both halves are common words
+    func split(_ typed: String) -> String? {
+        guard ready else { return nil }
+        let w = typed.lowercased()
+        let own = count(w)
+        guard w.count >= 3, own < 1000, !protectedLower.contains(w) else { return nil }
+        let ch = Array(w)
+        func ok(_ x: String) -> Double? {
+            if x.count == 1 { return x == "a" || x == "i" ? log(count(x)) : nil }
+            let n = count(x)
+            return n >= (x.count == 2 ? 20_000 : 5_000) ? log(n) : nil
+        }
+        var best: (String, Double)?
+        func consider(_ a: String, _ b: String, penalty: Double) {
+            guard let la = ok(a), let lb = ok(b) else { return }
+            let sc = la + lb - penalty
+            if sc > (best?.1 ?? -.infinity) { best = (a + " " + b, sc) }
+        }
+        for i in 1..<ch.count { consider(String(ch[..<i]), String(ch[i...]), penalty: 0) }
+        if ch.count >= 5 {
+            for i in 1..<(ch.count - 1) where "cvbnm".contains(ch[i]) {
+                consider(String(ch[..<i]), String(ch[(i + 1)...]), penalty: 1.5)
+            }
+        }
+        // A joined form that's in the word list at all (a rare spelling) needs a much stronger split
+        guard let b = best, b.1 >= (own == 0 ? 19 : 26) else { return nil }
+        return b.0
     }
 
     // MARK: Suggestions bar
