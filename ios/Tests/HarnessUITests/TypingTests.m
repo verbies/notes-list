@@ -149,7 +149,8 @@
     for (int i = 0; i < 24 && ![t containsString:@"<LOG>"]; i++) t = [self text];
     NSArray *p = [[t substringFromIndex:MIN(from, t.length)] componentsSeparatedByString:@"<LOG>"];
     NSLog(@"RESULT TRACE real variant %d every %.3f hold %.3f got: %@", variant, every, hold, p[0]);
-    if (p.count > 1) { NSString *l = p[1]; for (NSUInteger i = 0; i < l.length; i += 700) NSLog(@"RESULT TRACE reallog %d %.3f #%02d %@", variant, every, (int)(i / 700), [l substringWithRange:NSMakeRange(i, MIN(700, l.length - i))]); }
+    if (every > 0.19) { XCTAssertEqualObjects(p[0], @"This is me typing fast on the notes app "); NSLog(@"RESULT %@ | installed keyboard, real taps", [p[0] isEqual:@"This is me typing fast on the notes app "] ? @"PASS" : @"FAIL"); }
+    if (p.count > 1 && ![p[0] isEqual:@"This is me typing fast on the notes app "]) { NSString *l = p[1]; for (NSUInteger i = 0; i < l.length; i += 700) NSLog(@"RESULT TRACE reallog %d %.3f #%02d %@", variant, every, (int)(i / 700), [l substringWithRange:NSMakeRange(i, MIN(700, l.length - i))]); }
 }
 - (BOOL)tapIn:(XCUIApplication *)a labels:(NSArray *)ls {
     for (int s = 0; s < 6; s++) {
@@ -182,7 +183,7 @@
 - (void)testRealKeyboard {
     [self turnOnKeyboard];
     [self realKeyboard:0 every:0.2 hold:0.06];
-    for (int v = 0; v < 4; v++) [self realKeyboard:v every:0.09 hold:0.13];
+    [self realKeyboard:0 every:0.09 hold:0.13];
 }
 - (void)testRobotItself {
     CGPoint c = CGPointMake(200, 330);

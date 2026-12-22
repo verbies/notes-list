@@ -146,6 +146,20 @@ final class WordModel {
         }
     }
 
+    /// Chance that `w` is finished and a space comes next
+    func endChance(_ w: String) -> Double {
+        guard ready else { return 0.4 }
+        if w == lastEnd.0 { return lastEnd.1 }
+        var sum = 0.0
+        for i in range(prefix: w) { sum += counts[i] }
+        let own = count(w)
+        // Not the start of any word we know: a name, or a typo you'll finish anyway
+        let r = sum == 0 ? (w.count >= 3 ? 0.35 : 0.1) : protectedLower.contains(w) ? max(0.5, own / sum) : own / sum
+        lastEnd = (w, r)
+        return r
+    }
+    private var lastEnd = ("", 0.0)
+
     /// Chance of each letter coming next after `prefix` (the letters typed so far in this word) and the word before it.
     /// At the start of a word that's which letters start words, leaning to words that usually follow `prev`.
     /// After a typo or in a name no word continues, so it falls back on which letters usually follow each other.

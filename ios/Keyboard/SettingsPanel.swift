@@ -6,6 +6,7 @@ final class SettingsPanel: UIView {
     var onChange: ((KBPrefs) -> Void)?
     var onBack: (() -> Void)?
     var onExport: (() -> Void)?
+    var onReport: (() -> Void)?
     var onImport: (() -> Void)?
     var palette = KBPalette.dark { didSet { if !applying { rebuild() } } }
     var prefs = KBPrefs() { didSet { if !applying { rebuild() } } }
@@ -122,6 +123,8 @@ final class SettingsPanel: UIView {
                 self.changed { $0.theme.textSize = ["s", "m", "l"][i] } },
             accentRow(t.accent),
         ])
+        section("If a letter goes missing")
+        group([ buttonRow("Copy typing report", "ant", "Your last few minutes of key presses, to send for a fix. It includes what you typed.") { self.onReport?() } ])
         let stats = UILabel()
         stats.text = "This session: \(KeysView.pressed) key presses · \(KeysView.recovered) cancelled by iOS and typed anyway"
         stats.font = .systemFont(ofSize: 12)

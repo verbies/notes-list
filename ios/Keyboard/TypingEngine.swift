@@ -262,7 +262,7 @@ extension WordModel {
         func ok(_ x: String) -> Double? {
             let n = count(x)
             if x.count == 1 { return x == "a" || x == "i" ? log(n) : nil }
-            return n >= (x.count == 2 ? 20_000 : 5_000) ? log(n) : nil
+            return n >= (x.count == 2 ? 20_000 : 3_000) ? log(n) : nil
         }
         var best: (String, Double)?
         func consider(_ a: String, _ b: String, penalty: Double) {
@@ -281,8 +281,34 @@ extension WordModel {
                 consider(String(ch[..<i]), String(ch[(i + 1)...]), penalty: 1.5 + high)
             }
         }
-        guard let b = best, b.1 >= (own == 0 ? 19.5 : 26) else { return nil }
+        guard let b = best, b.1 >= (own == 0 ? 19.5 : 26) else { return own == 0 ? splitMany(ch, taps: taps) : nil }
         return b.0
+    }
+
+    /// Three or more common words with every space missed ("ismetyping")
+    private func splitMany(_ ch: [Character], taps: [Tap]) -> String? {
+        let n = ch.count
+        guard n >= 7, n <= 30 else { return nil }
+        // at[i]: the best way to cut up the first i letters
+        var at = [(score: Double, words: [String])?](repeating: nil, count: n + 1)
+        at[0] = (0, [])
+        for i in 0..<n {
+            guard let from = at[i] else { continue }
+            for j in (i + 1)...min(n, i + 14) {
+                let w = String(ch[i..<j]), c = count(w)
+                guard w.count == 1 ? (w == "a" || w == "i") : c >= (w.count == 2 ? 300_000 : 3_000) else { continue }
+                let s = from.score + log(c / total)
+                if at[j] == nil || s > at[j]!.score { at[j] = (s, from.words + [w]) }
+                // a bottom-row letter hit in place of the space
+                if j + 1 < n, "xcvbnm".contains(ch[j]), taps.count != n || taps[j].y > 2.1 {
+                    let k = s - 4
+                    if at[j + 1] == nil || k > at[j + 1]!.score { at[j + 1] = (k, from.words + [w]) }
+                }
+            }
+        }
+        guard let r = at[n], r.words.count >= 3, r.words.count <= 6, r.words.filter({ $0.count == 1 }).count <= 1,
+              r.score / Double(r.words.count) > -7.6 else { return nil }
+        return r.words.joined(separator: " ")
     }
 
     /// The words that most often follow `word`

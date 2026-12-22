@@ -1,1 +1,0 @@
--only-testing:HarnessUITests/TypingTests/testFastThumbs
