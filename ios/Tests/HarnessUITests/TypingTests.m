@@ -64,6 +64,7 @@
 - (void)clear { [self.app launch]; [self setUp]; }
 - (void)check:(NSString *)want named:(NSString *)n {
     NSString *got = [self text];
+    for (int i = 0; i < 12 && ![got isEqual:want]; i++) got = [self text];     // the robot can still be typing
     [self load];
     NSLog(@"RESULT %@ | %@ | want: %@ | got: %@ | presses %@ recovered %@", [got isEqual:want] ? @"PASS" : @"FAIL", n, want, got, self.map[@"pressed"][0], self.map[@"pressed"][1]);
     if (self.allowed) {

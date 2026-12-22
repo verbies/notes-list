@@ -3,7 +3,12 @@ import UIKit
 /// A text view that uses the real keyboard as its keyboard, so tests can type on it
 final class Field: UITextView {
     let kb = KeyboardViewController()
-    override var inputViewController: UIInputViewController? { kb }
+    override var inputViewController: UIInputViewController? {
+        // On a phone iOS sizes the keyboard to the screen; here the test app has to
+        kb.view.autoresizingMask = .flexibleWidth
+        if let w = window?.bounds.width, kb.view.window == nil { kb.view.frame.size.width = w }
+        return kb
+    }
 }
 
 /// Counts touches and does nothing else, to check the test robot itself
