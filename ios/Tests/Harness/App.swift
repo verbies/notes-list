@@ -126,6 +126,9 @@ final class Root: UIViewController {
             real.returnKeyType = UIReturnKeyType(rawValue: Int(v) ?? 0) ?? .default
             field.isHidden = true
             view.addSubview(real)
+            NotificationCenter.default.addObserver(forName: UIResponder.keyboardDidShowNotification, object: nil, queue: .main) { [weak self] n in
+                if let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect { self?.logLabel.accessibilityLabel = "\(f.minX) \(f.minY) \(f.width) \(f.height)" }
+            }
             real.becomeFirstResponder()
             return
         }

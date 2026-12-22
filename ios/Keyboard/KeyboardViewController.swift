@@ -126,13 +126,13 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             // The test app can't see inside the real keyboard, so the keyboard types out where its keys are
             var m: [String: [Double]] = [:]
             for d in keysView.keys {
-                let w = keysView.window
-                let f = w.map { $0.convert(keysView.convert(d.frame, to: nil), to: $0.screen.coordinateSpace) } ?? .zero
+                let f = keysView.convert(d.frame, to: view)
                 if case .char(let s) = d.kind { m[s] = [f.midX, f.midY] } else if d.kind == .space { m["space"] = [f.midX, f.midY] }
             }
+            m["view"] = [view.bounds.width, view.bounds.height]
             var up: [String] = []
             var v: UIView? = keysView
-            while let c = v { up.append("\(type(of: c)) multi=\(c.isMultipleTouchEnabled) excl=\(c.isExclusiveTouch) [\((c.gestureRecognizers ?? []).map { "\(type(of: $0)) began=\($0.delaysTouchesBegan) ended=\($0.delaysTouchesEnded) cancels=\($0.cancelsTouchesInView)" }.joined(separator: ", "))]"); v = c.superview }
+            while let c = v { up.append("\(type(of: c)) multi=\(c.isMultipleTouchEnabled) excl=\(c.isExclusiveTouch) [\((c.gestureRecognizers ?? []).map { "\(type(of: $0)) began=\($0.delaysTouchesBegan) ended=\($0.delaysTouchesEnded) cancels=\($0.cancelsTouchesInView) \(($0 as? UITapGestureRecognizer).map { "taps\($0.numberOfTapsRequired) touches\($0.numberOfTouchesRequired)" } ?? ($0 as? UIPanGestureRecognizer).map { "min\($0.minimumNumberOfTouches) max\($0.maximumNumberOfTouches)" } ?? "") on=\($0.isEnabled)" }.joined(separator: ", "))]"); v = c.superview }
             let j = (try? JSONSerialization.data(withJSONObject: m)).map { String(decoding: $0, as: UTF8.self) } ?? ""
             textDocumentProxy.insertText("<MAP>\(j)<UP>\(up.joined(separator: " > "))<END>")
             TouchLog.clear()

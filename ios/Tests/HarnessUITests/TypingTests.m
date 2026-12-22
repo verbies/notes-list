@@ -116,7 +116,15 @@
     if (![t containsString:@"<UP>"]) { [self shot:@"real-none"]; NSLog(@"RESULT TRACE real keyboard didn't open. modes: %@ text: %@", self.app.staticTexts[@"map"].value, t); return; }
     NSString *json = [[t componentsSeparatedByString:@"<UP>"][0] componentsSeparatedByString:@"<MAP>"][1];
     self.map = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
-    if (every > 0.19) NSLog(@"RESULT TRACE real views %d %@", variant, [[t componentsSeparatedByString:@"<UP>"][1] componentsSeparatedByString:@"<END>"][0]);
+    NSArray *kf = [self.app.staticTexts[@"log"].label componentsSeparatedByString:@" "];
+    if (kf.count == 4) {
+        double ox = [kf[0] doubleValue] + ([kf[2] doubleValue] - [self.map[@"view"][0] doubleValue]) / 2, oy = [kf[1] doubleValue];
+        NSMutableDictionary *m = [NSMutableDictionary new];
+        for (NSString *k in self.map) m[k] = @[@([self.map[k][0] doubleValue] + ox), @([self.map[k][1] doubleValue] + oy)];
+        NSLog(@"RESULT TRACE real frame %@ view %@ q %@ space %@", kf, self.map[@"view"], m[@"q"], m[@"space"]);
+        self.map = m;
+    }
+    if (every > 0.19) { NSString *u = [[t componentsSeparatedByString:@"<UP>"][1] componentsSeparatedByString:@"<END>"][0]; for (NSUInteger i = 0; i < u.length; i += 700) NSLog(@"RESULT TRACE realviews #%02d %@", (int)(i / 700), [u substringWithRange:NSMakeRange(i, MIN(700, u.length - i))]); }
     [self shot:@"real"];
     NSUInteger from = t.length;
     NSString *s = @"this is me typing fast on the notes app ";
