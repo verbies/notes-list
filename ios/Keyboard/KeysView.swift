@@ -31,7 +31,7 @@ protocol KeysViewDelegate: AnyObject {
     func keysSwipe(_ path: [(x: Double, y: Double)]) -> Bool
     /// Chance of each letter coming next in the word being typed (nil at the start of a word)
     func keysLetterPriors() -> [Character: Double]?
-    /// How likely a space is next: 1 = the word so far is finished, 0 = it can't end here
+    /// How likely a space is next: 1 = the word so far is finished, 0 = it can't end here, below 0 = one was just typed
     func keysSpaceChance() -> Double
 }
 
@@ -136,8 +136,8 @@ final class KeysView: UIView {
         var isMod: Bool { mod != nil }
     }
     private var tracks: [ObjectIdentifier: Track] = [:]
-    /// The last space was tapped above the space bar itself
-    private var spaceWasHigh = false
+    /// Where and when space was last tapped, to tell a double tap from the next word's first letter
+    private var lastSpace: (at: CGPoint, time: TimeInterval) = (.zero, 0)
     #if HARNESS
     static var lastPath = ""
     #endif
@@ -326,7 +326,11 @@ final class KeysView: UIView {
     private func spaceWins(_ pt: CGPoint) -> Bool {
         let g = grid(pt)
         guard g.y > 2.16 else { return false }                  // on the letter itself
-        let end = delegate?.keysSpaceChance() ?? 0.5
+        var end = delegate?.keysSpaceChance() ?? 0.5
+        if end < 0 {        // straight after a space: only a second tap on the same spot is another one
+            let same = CACurrentMediaTime() - lastSpace.time < 0.4 && hypot(pt.x - lastSpace.at.x, pt.y - lastSpace.at.y) < metrics.pitch * 0.45
+            end = same ? 0.3 : 0.0001
+        }
         let priors = delegate?.keysLetterPriors()
         var letter = -Double.infinity
         for ch in KeyGrid.rows[2] {
@@ -336,7 +340,7 @@ final class KeysView: UIView {
             letter = max(letter, -(dx * dx + dy * dy) / 0.135 + log(p))
         }
         let dy = max(0, 2.68 - g.y)
-        let space = -(dy * dy) / 0.135 + log(max(0.002, end))
+        let space = -(dy * dy) / 0.135 + log(max(0.0001, end))
         return space > letter
     }
 
@@ -444,7 +448,7 @@ final class KeysView: UIView {
                 tr.rep = r
             }
         case .space:
-            spaceWasHigh = tr.origin.y < k.frame.minY
+            lastSpace = (tr.origin, tr.start)
             paint(k, pressed: true)
             tr.lp = after(0.4, tr) { v, tr in
                 tr.trackpad = true
@@ -505,7 +509,8 @@ final class KeysView: UIView {
         tr.lp?.invalidate()
         guard let alts = KeyboardLayout.alternates[s] else { tr.lp = nil; return }
         tr.lp = after(0.5, tr) { v, tr in
-            guard !tr.swipe else { return }
+            // A thumb that has moved off is on its way to the next key, not asking for accents
+            guard !tr.swipe, tr.slid || hypot(tr.last.x - tr.origin.x, tr.last.y - tr.origin.y) < v.metrics.pitch * 0.4 else { return }
             // The letter sits over its own key: on the right half of the keyboard the list runs leftwards
             let k = tr.key.frame, cell = max(s.count > 1 ? 52 : 30, v.metrics.kw)
             let right = k.minX + CGFloat(alts.count + 1) * cell + 14 > v.bounds.width
