@@ -113,7 +113,7 @@ extension WordModel {
     // Costs in nats. A tap dead centre on the neighbouring key costs 2; far-off letters are capped.
     private static let sx = 0.5, sy = 0.45, cap = 5.0
 
-    private static func tapCosts(_ t: Tap) -> [Double] {
+    static func tapCosts(_ t: Tap) -> [Double] {
         var r = [Double](repeating: cap, count: 27)
         guard KeyGrid.index(t.typed) != nil else { r[26] = 0; return r }     // an apostrophe
         for i in 0..<26 {

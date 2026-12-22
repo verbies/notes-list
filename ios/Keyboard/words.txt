@@ -1943,7 +1943,6 @@ arer 278
 arert 213
 ares 1383
 aretha 315
-areyou 1122
 arf 619
 argent 168
 argentina 2717
@@ -2589,6 +2588,8 @@ autobiographical 228
 autobiography 748
 autobot 375
 autobots 772
+autocorrect 3000
+autocorrecting 3000
 autograph 4724
 autographed 643
 autographs 1112
@@ -23681,7 +23682,7 @@ lengthen 219
 lengths 1900
 lengthy 689
 leni 442
-leniency 492
+leniency 3000
 lenient 856
 lenin 1605
 leningrad 836

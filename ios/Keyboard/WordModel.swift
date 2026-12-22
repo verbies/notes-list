@@ -12,6 +12,8 @@ final class WordModel {
     /// All words as letter numbers back to back (a = 0 … z = 25, ' = 26); word i is bytes[offsets[i]..<offsets[i + 1]]
     var bytes: [UInt8] = []
     var offsets: [Int32] = []
+    /// Running total of the counts: how common everything in a stretch of the list is together
+    var cumulative: [Double] = []
     var letterRange = [(Int, Int)](repeating: (0, 0), count: 26)
     /// Which words follow which (pairs.txt): word i's followers are pairStart[i]..<pairStart[i + 1]
     var pairStart: [Int] = []
@@ -57,6 +59,9 @@ final class WordModel {
             letterRange[i] = (a, i == 25 ? words.count : lowerBound(String(UnicodeScalar(UInt8(98 + i)))))
         }
         // Word lengths are counted in letters; a word list entry with any other character would break that
+        cumulative = [0]
+        cumulative.reserveCapacity(words.count + 1)
+        for c in counts { cumulative.append(cumulative[cumulative.count - 1] + c) }
         loadPairs()
         countLetters()
         if let purl = Bundle.main.url(forResource: "protected", withExtension: "txt"),

@@ -936,3 +936,8 @@ Zoom
 ~coz
 ~msg
 ~txt
+~mochi
+~matcha
+~boba
+~tatooine
+~hashtagged
