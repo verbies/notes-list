@@ -65,6 +65,7 @@
     NSString *got = [self text];
     [self load];
     NSLog(@"RESULT %@ | %@ | want: %@ | got: %@ | presses %@ recovered %@", [got isEqual:want] ? @"PASS" : @"FAIL", n, want, got, self.map[@"pressed"][0], self.map[@"pressed"][1]);
+    if (![got isEqual:want]) NSLog(@"RESULT TRACE %@ | %@", n, self.app.staticTexts[@"log"].label);
     XCTAssertEqualObjects(got, want, @"%@", n);
 }
 

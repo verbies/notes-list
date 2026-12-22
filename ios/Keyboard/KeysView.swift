@@ -297,10 +297,17 @@ final class KeysView: UIView {
     /// How many key presses iOS cancelled mid-tap that were typed anyway (shown in the keyboard's settings)
     static var recovered = 0
     static var pressed = 0
+    #if HARNESS
+    static var log: [String] = []
+    static func note(_ w: String, _ t: Set<UITouch>) { for x in t { log.append("\(w)\(abs(ObjectIdentifier(x).hashValue / 16 % 997)):\(x.phase.rawValue)") } }
+    #endif
 
     // Touches arrive through RawTouches. These are the fallback for any it doesn't get.
     private var rawSeen = Set<ObjectIdentifier>()
     override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) {
+        #if HARNESS
+        Self.note("viewB", t)
+        #endif
         let late = t.filter { !rawSeen.contains(ObjectIdentifier($0)) }
         if !late.isEmpty { down(late, raw: false) }
     }
@@ -309,16 +316,25 @@ final class KeysView: UIView {
         if !mine.isEmpty { move(mine, e) }
     }
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) {
+        #if HARNESS
+        Self.note("viewE", t)
+        #endif
         let mine = t.filter { rawSeen.remove(ObjectIdentifier($0)) == nil }
         if !mine.isEmpty { up(mine) }
     }
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) {
+        #if HARNESS
+        Self.note("viewC", t)
+        #endif
         // The view's copy of a touch can be cancelled while the finger is still down and still being read above
         let mine = t.filter { !rawSeen.contains(ObjectIdentifier($0)) }
         if !mine.isEmpty { cancel(mine) }
     }
 
     fileprivate func down(_ touches: Set<UITouch>, raw: Bool) {
+        #if HARNESS
+        Self.note("d", touches)
+        #endif
         // Forget any press that never got an end (iOS can drop one), so it can't type later by surprise
         let now = CACurrentMediaTime()
         for (id, tr) in tracks where now - tr.start > 3 && !tr.trackpad && !tr.accent && !tr.hand && !tr.globe && !tr.isMod && tr.rep == nil && !tr.swipe {
@@ -533,6 +549,9 @@ final class KeysView: UIView {
     }
 
     fileprivate func up(_ touches: Set<UITouch>) {
+        #if HARNESS
+        Self.note("u", touches)
+        #endif
         for t in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             guard let tr = tracks.removeValue(forKey: ObjectIdentifier(t)) else { continue }
             tr.stop()
@@ -556,6 +575,9 @@ final class KeysView: UIView {
 
     /// iOS sometimes cancels a touch partway. A quick tap that gets cancelled is still a key press, so it's typed.
     fileprivate func cancel(_ touches: Set<UITouch>) {
+        #if HARNESS
+        Self.note("c", touches)
+        #endif
         for t in touches {
             guard let tr = tracks.removeValue(forKey: ObjectIdentifier(t)) else { continue }
             tr.stop()
