@@ -5,7 +5,7 @@ final class Field: UITextView {
     let kb = KeyboardViewController()
     override var inputViewController: UIInputViewController? {
         // On a phone iOS sizes the keyboard to the screen; here the test app has to
-        kb.view.autoresizingMask = .flexibleWidth
+        kb.view.autoresizingMask = []
         if let w = window?.bounds.width, kb.view.window == nil { kb.view.frame.size.width = w }
         return kb
     }

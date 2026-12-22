@@ -545,7 +545,7 @@ final class KeysView: UIView {
         for c in event?.coalescedTouches(for: t) ?? [t] {
             let p = c.location(in: self)
             tr.path.append(p)
-            if !tr.leftFast, c.timestamp - tr.start < 0.5, hypot(p.x - tr.origin.x, p.y - tr.origin.y) > metrics.pitch * 1.25 { tr.leftFast = true }
+            if !tr.leftFast, c.timestamp - tr.start < 0.5, hypot(p.x - tr.origin.x, p.y - tr.origin.y) > min(metrics.pitch * 1.25, 72) { tr.leftFast = true }
         }
     }
 
