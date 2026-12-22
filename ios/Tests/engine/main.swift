@@ -76,7 +76,7 @@ func run(_ mode: Mode, sigma: Double, seed: UInt64, verbose: Bool = false) -> (k
             words += 1
             if typed != w { wrongRaw += 1 }
             let a = Date()
-            let out = mode == .new ? (m.correction(for: typed, taps: taps, prev: prev, isReal: { ["cor","mire","mater","tso"].contains($0) }) ?? m.split(typed, taps: taps) ?? typed) : typed
+            let out = mode == .new ? (m.fix(typed, taps: taps, prev: prev, isReal: { ["cor","mire","mater","tso"].contains($0) }) ?? typed) : typed
             worst = max(worst, Date().timeIntervalSince(a) * 1000)
             if out.lowercased() != w { wrongFinal += 1; if verbose { print("  \(w): typed \(typed) -> \(out)  ", m.decode(taps, prev: prev, limit: 3).map { "\($0.word) \(String(format: "%.1f/%.1f/%.2f", $0.score, $0.cost, $0.wrong))" }) } }
             prev = w
@@ -105,23 +105,59 @@ if CommandLine.arguments.contains("-sweep") {
 }
 for sg in [0.18, 0.22, 0.26, 0.30] {
     print("scatter \(sg) of a key")
-    for (n, md) in [("nearest key only", Mode.nearest), ("build 10", .old), ("build 10, one letter behind", .oldStale), ("new", .new)] {
+    for (n, md) in [("new", Mode.new)] {
         let r = run(md, sigma: sg, seed: 4242)
         print(String(format: "  %-30@ wrong letters %5.2f%%  taken from inside a key %5.2f%%  wrong words %5.1f%%  after space %5.1f%%  slowest %.1f ms", n as NSString, r.key, r.stolen, r.word, r.fixed, r.ms))
     }
 }
 var bad = 0
 func expect(_ typed: String, _ want: String?, prev: String? = nil) {
-    let got = m.correction(for: typed, taps: [], prev: prev, isReal: { ["cor","mire","ley","tso"].contains($0) }) ?? m.split(typed)
+    let got = m.fix(typed, taps: [], prev: prev, isReal: { ["cor","mire","ley","tso"].contains($0) })
     if got?.lowercased() != want?.lowercased() { bad += 1; print("  MISS \(typed): got \(got ?? "(unchanged)"), wanted \(want ?? "(unchanged)")", m.decode(WordModel.centerTaps(typed), prev: prev, limit: 3).map { "\($0.word) \(String(format: "%.1f/%.1f/%.2f", $0.score, $0.cost, $0.wrong))" }) }
 }
 print("typed cleanly, should be fixed")
 for (a, b) in [("teh", "the"), ("thr", "the"), ("tge", "the"), ("helo", "hello"), ("becuase", "because"), ("tomorow", "tomorrow"), ("definately", "definitely"), ("wprk", "work"), ("hoise", "house"), ("freind", "friend"), ("abiut", "about"), ("shoild", "should"), ("peopel", "people"), ("whrre", "where"), ("tonigjt", "tonight"), ("restaraunt", "restaurant"), ("packge", "package"), ("shiping", "shipping"), ("tommorow", "tomorrow"), ("beutiful", "beautiful"), ("somthing", "something"), ("wouod", "would"), ("gping", "going"), ("yoi", "you"), ("rhe", "the"), ("anf", "and"), ("seeyou", "see you"), ("inthe", "in the"), ("thisbis", "this is"), ("seevyou", "see you"), ("iam", "i am"), ("ofthe", "of the"), ("goingbto", "going to"), ("alot", "a lot"), ("thankyou", "thank you")] { expect(a, b) }
 for (a, b) in [("ismetyping", "is me typing"), ("onthenotes", "on the notes"), ("notesapp", "notes app"), ("fastonthe", "fast on the")] {
-    let g = m.split(a); if g != b { print("  MISS split \(a): \(g ?? "nil")"); bad += 1 }
+    let g = m.fix(a, taps: [], prev: nil); if g != b { print("  MISS split \(a): \(g ?? "nil")"); bad += 1 }
 }
 for a in ["verbies", "kubectl", "onomatopoeia", "delulu", "siobhan", "wagwan", "skibidi", "antidisestablish", "mississauga", "chattanooga", "albuquerque", "zelenskyy", "hashtagged", "ibuprofen", "tatooine"] {
-    if let g = m.split(a) { print("  MISS split should leave \(a): \(g)"); bad += 1 }
+    if let g = m.fix(a, taps: [], prev: nil) { print("  MISS split should leave \(a): \(g)"); bad += 1 }
+}
+print("merged and misspelled")
+for (a, b) in [("thsiis", "this is"), ("thsibis", "this is"), ("onbhe", "on the"), ("seeyuo", "see you"), ("whatareypu", "what are you"), ("gointo", "going to"), ("ismettping", "is me typing"), ("canypu", "can you"), ("howmcuh", "how much"), ("iwilk", "i will"), ("tomorrownight", "tomorrow night"), ("onmyqay", "on my way"), ("letmeknoe", "let me know"), ("becauseits", "because it's"), ("thankdfor", "thanks for"), ("autocrretcting", "autocorrecting"), ("misplelled", "misspelled"), ("epecilly", "especially"), ("leaniancy", "leniency")] {
+    let g = m.fix(a, taps: [], prev: nil); print("  \(g == b ? "ok  " : "MISS") \(a) -> \(g ?? "(unchanged)")\(g == b ? "" : "  wanted \(b)")", g == b ? "" : m.phrases(WordModel.centerTaps(a), prev: nil).map { "\($0.text) \(String(format: "%.1f/%.1f/%.2f", $0.score, $0.cost, $0.wrong))" })
+}
+/// Sentences where some spaces never land: 12% missed, 8% hit as a bottom-row letter. How many words come out right?
+func merged(_ sigma: Double, new: Bool, seed: UInt64) -> (Double, Double) {
+    rng = RNG(s: seed); var words = 0, right = 0, worst = 0.0
+    for _ in 0..<3 { for s in text {
+        var taps: [Tap] = [], want: [String] = [], prev: String?
+        for (k, w) in s.enumerated() {
+            want.append(w)
+            for ch in w {
+                let c = KeyGrid.center(ch)!, x = c.x + gauss() * sigma, y = c.y + gauss() * sigma
+                taps.append(Tap(x: x, y: y, typed: TapResolver.letter(x: x, y: y, priors: m.nextLetter(after: String(taps.map(\.typed)), prev: prev))))
+            }
+            let r = Double.random(in: 0..<1, using: &rng)
+            if k < s.count - 1 && r < 0.12 && want.count < 3 { continue }
+            if k < s.count - 1 && r < 0.20 && want.count < 3 {
+                let x = 4.5 + gauss() * 0.8, y = 2.3 + gauss() * 0.08
+                taps.append(Tap(x: x, y: y, typed: TapResolver.letter(x: x, y: y, priors: nil))); continue
+            }
+            let typed = String(taps.map(\.typed)), a = Date()
+            let out = (new ? m.fix(typed, taps: taps, prev: prev) : m.correction(for: typed, taps: taps, prev: prev) ?? m.split(typed, taps: taps)) ?? typed
+            worst = max(worst, Date().timeIntervalSince(a) * 1000)
+            words += want.count
+            let got = out.split(separator: " ").map(String.init)
+            if got == want { right += want.count } else { right += Set(got).intersection(want).count }
+            prev = want.last; taps = []; want = []
+        }
+    } }
+    return (100 * Double(right) / Double(words), worst)
+}
+for sg in [0.18, 0.22, 0.26, 0.3] {
+    let a = merged(sg, new: false, seed: 31), b = merged(sg, new: true, seed: 31)
+    print(String(format: "MERGED scatter %.2f: words right, build 14 %.1f%%, now %.1f%% (slowest %.0f ms)", sg, a.0, b.0, b.1))
 }
 print("should be left alone")
 for w in ["ox", "tv", "uk", "yo", "hm", "eh", "pa", "lol", "idk", "kubectl", "verbies", "depop", "jaylon", "iphone", "wagwan", "npm", "sideload", "brat", "yeet", "cozy", "skibidi", "rizz", "tiktok", "xoxo", "hahaha", "hahah", "lmaoo", "yesss", "nooo", "pls", "thx", "gonna", "finna", "bussin", "asap", "eta", "hmu", "wyd", "wya", "ong", "delulu", "mochi", "zaid", "kaylee", "tesla", "bmw", "ugg", "yeezy", "vscode", "github", "vercel", "cloudflare", "gpt", "soo", "okayy", "heyy", "byee", "brooo", "ily"] { expect(w, nil) }

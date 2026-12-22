@@ -935,15 +935,12 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         if WordModel.shared.protectedLower.contains(lw) || checkerValid.contains(lw) { return nil }
         if w.contains(where: { $0.isNumber }) || w.dropFirst().contains(where: { $0.isUppercase }) || looksLikeName(w) { return nil }
         let t = taps(for: w).map(\.tap)
-        if let f = WordModel.shared.correction(for: lw, taps: t, prev: previousWord(), isReal: { [weak self] in self?.appleKnows($0) ?? true }) {
-            return matchCase(f, like: w)
-        }
-        // Two words run together, or joined by B/V/N/C/M hit instead of space
-        if let sp = WordModel.shared.split(lw, taps: t) {
-            let fixed = matchCase(sp, like: w).split(separator: " ").map { $0 == "i" ? "I" : String($0) }.joined(separator: " ")
-            return fixed
-        }
-        return nil
+        // One word or several, with typos in any of them
+        guard let f = WordModel.shared.fix(lw, taps: t, prev: previousWord(), isReal: { [weak self] in self?.appleKnows($0) ?? true }) else { return nil }
+        guard f.contains(" ") else { return matchCase(f, like: w) }
+        return matchCase(f, like: w).split(separator: " ").map { p in
+            p == "i" ? "I" : p.hasPrefix("i'") ? "I" + p.dropFirst() : WordModel.shared.properCase[String(p)] ?? String(p)
+        }.joined(separator: " ")
     }
 
     /// Apple's spell checker, asked on the spot (only for rare words, so it's seldom needed)
