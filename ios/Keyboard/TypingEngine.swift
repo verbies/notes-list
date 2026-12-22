@@ -210,27 +210,40 @@ extension WordModel {
 
     /// What a finished word should have been, or nil to leave it exactly as typed.
     /// Only for something that isn't a word, only when one real word clearly explains the taps better than anything
-    /// else, and only when at least 80% of it was right.
-    func correction(for typed: String, taps: [Tap], prev: String?) -> String? {
+    /// else, and only when at least 80% of it was right. `isReal`: Apple's spell checker, asked only about the rare
+    /// entries at the bottom of the word list (some of those are typos people make often, like "thr").
+    func correction(for typed: String, taps: [Tap], prev: String?, isReal: (String) -> Bool = { _ in false }) -> String? {
         guard ready else { return nil }
         let w = typed.lowercased()
         if let fix = Self.misspellings[w] { return fix }
-        guard w.count >= 3, count(w) == 0, !protectedLower.contains(w) else { return nil }
+        let own = count(w)
+        guard w.count >= 2, own < 1500, !protectedLower.contains(w) else { return nil }
+        if w.count == 2 && Self.shortForms.contains(w) { return nil }
         let t = taps.count == w.count ? taps : Self.centerTaps(w)
         let g = decode(t, prev: prev, limit: 6)
-        guard let best = g.first(where: { !Self.blocked.contains($0.word) }), g[0].word == best.word else { return nil }
+        guard let best = g.first(where: { $0.word != w }), !Self.blocked.contains(best.word) else { return nil }
         let len = Double(max(w.count, best.word.count))
-        guard 1 - best.wrong / len >= 0.8 else { return nil }
+        guard 1 - best.wrong / len >= (w.count == 2 ? 0.75 : 0.8) else { return nil }
+        // "heyy", "sooo": a letter held on to on purpose
+        let tail = Array(w)
+        if tail[tail.count - 1] == tail[tail.count - 2], w.hasPrefix(best.word) { return nil }
         // As if the thing you typed were itself a rare word: a fix has to beat that
         let literal = zip(t, w).reduce(0.0) { s, p in
             guard let i = KeyGrid.index(p.1) else { return s }
             return s + Self.tapCosts(p.0)[i]
         }
-        guard best.score > Self.unknownWord - literal else { return nil }
-        if g.count > 1, best.score - g[1].score < 0.9 { return nil }          // too close to call
+        let next = g.first { $0.word != best.word && $0.word != w }
+        let lead = best.score - (next?.score ?? -.infinity)
+        guard best.score > Self.unknownWord - literal, lead >= (w.count == 2 ? 2.5 : 0.6) else { return nil }
+        if w.count == 2 && best.score < -8 { return nil }
+        if own > 0 {
+            // A rare entry in the list: only when the common word is far likelier and Apple doesn't know this one either
+            guard best.score - (log(own / total) - literal) >= 5, !isReal(typed) else { return nil }
+        }
         return best.word
     }
     private static let unknownWord = -16.5
+    private static let shortForms: Set<String> = ["tx", "nj", "nc", "sc", "ny", "ca", "uk", "eu", "rn", "bc", "fb", "gm", "gn", "jk", "nm", "np", "ty", "yw", "ur", "tv", "pc", "id", "dm", "ig", "yt", "vs", "ft", "lb", "oz", "cm", "mm", "km", "kg", "pm", "am", "st", "rd", "hr", "hq", "ai", "ui", "ux", "qr", "pr", "ps", "xl", "xs", "sm", "lg", "fl", "az", "va", "wa", "co", "de", "la", "el", "ew", "aw", "eh", "uh", "um", "hm", "ow", "oi", "yo", "ya", "ye", "ex", "gg", "gl", "wp", "tf", "af", "fs", "gf", "bf", "ok", "kk", "lo", "hi", "ha", "he", "bs", "os", "ip", "io"]
 
     static func centerTaps(_ w: String) -> [Tap] {
         w.map { c in let p = KeyGrid.center(c) ?? (0, 0); return Tap(x: p.x, y: p.y, typed: c) }
@@ -301,6 +314,7 @@ extension WordModel {
         let prevI = prev.flatMap { index(of: $0) }
         var out: [(String, Double)] = []
         var pts: [(x: Double, y: Double)] = []
+        var line = [Double](repeating: 0, count: N)
         for f in firsts {
             let (lo, hi) = letterRange[f]
             for wi in lo..<hi {
@@ -316,18 +330,17 @@ extension WordModel {
                     pts.append(p); prevC = c
                 }
                 guard pts.count >= 2, abs(tl - len) < 1.6 + 0.3 * tl else { continue }
-                // Every letter, in order, near the path
-                var miss = 0.0, at = 0
+                // Every letter, in order, near the path (the best way to line the letters up with it)
+                for k in 0..<N { line[k] = 0 }
                 for p in pts {
-                    var bd = Double.infinity, bi = at
-                    // stop looking once the path has clearly gone past
-                    for k in at..<N {
-                        let dx = path[k].x - p.x, dy = path[k].y - p.y, q = dx * dx + dy * dy
-                        if q < bd { bd = q; bi = k }
+                    var reach = Double.infinity
+                    for k in 0..<N {
+                        reach = min(reach, line[k])        // letters before this one, matched at or before k
+                        let dx = path[k].x - p.x, dy = path[k].y - p.y
+                        line[k] = reach + dx * dx + dy * dy
                     }
-                    miss += bd; at = bi
-                    if miss > 6 { break }
                 }
+                let miss = line.min() ?? 0
                 if miss > 6 { continue }
                 let t = Self.resample(pts, N)
                 var shape = 0.0

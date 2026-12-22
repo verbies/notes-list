@@ -76,7 +76,7 @@ func run(_ mode: Mode, sigma: Double, seed: UInt64, verbose: Bool = false) -> (k
             words += 1
             if typed != w { wrongRaw += 1 }
             let a = Date()
-            let out = mode == .new ? (m.correction(for: typed, taps: taps, prev: prev) ?? m.split(typed, taps: taps) ?? typed) : typed
+            let out = mode == .new ? (m.correction(for: typed, taps: taps, prev: prev, isReal: { ["cor","mire","mater","tso"].contains($0) }) ?? m.split(typed, taps: taps) ?? typed) : typed
             worst = max(worst, Date().timeIntervalSince(a) * 1000)
             if out.lowercased() != w { wrongFinal += 1; if verbose { print("  \(w): typed \(typed) -> \(out)  ", m.decode(taps, prev: prev, limit: 3).map { "\($0.word) \(String(format: "%.1f/%.1f/%.2f", $0.score, $0.cost, $0.wrong))" }) } }
             prev = w
@@ -93,7 +93,7 @@ for sg in [0.18, 0.22, 0.26, 0.30] {
 }
 var bad = 0
 func expect(_ typed: String, _ want: String?, prev: String? = nil) {
-    let got = m.correction(for: typed, taps: [], prev: prev) ?? m.split(typed)
+    let got = m.correction(for: typed, taps: [], prev: prev, isReal: { ["cor","mire","ley","tso"].contains($0) }) ?? m.split(typed)
     if got?.lowercased() != want?.lowercased() { bad += 1; print("  MISS \(typed): got \(got ?? "(unchanged)"), wanted \(want ?? "(unchanged)")", m.decode(WordModel.centerTaps(typed), prev: prev, limit: 3).map { "\($0.word) \(String(format: "%.1f/%.1f/%.2f", $0.score, $0.cost, $0.wrong))" }) }
 }
 print("typed cleanly, should be fixed")
