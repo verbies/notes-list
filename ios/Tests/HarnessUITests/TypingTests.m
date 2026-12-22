@@ -101,6 +101,15 @@
     [self inApp:s every:@"0.075" hold:@"0.11" scatter:@"0.18" want:w named:@"13 a second, sloppy"];
     [self inApp:s every:@"0.075" hold:@"0.11" scatter:@"0.22" want:w allow:1 named:@"13 a second, very sloppy"];
 }
+- (void)testFastThumbs {
+    NSString *s = @"this is me typing fast on the notes app and i need every letter to show up when i go this fast because my thumbs never stop moving ";
+    NSString *w = @"This is me typing fast on the notes app and I need every letter to show up when I go this fast because my thumbs never stop moving ";
+    int k = 0;
+    for (NSString *e in @[@"0.14", @"0.11", @"0.09"]) for (NSString *seed in @[@"-11", @"-29"]) {
+        [self inApp:s every:e hold:seed scatter:@"0" want:w named:[NSString stringWithFormat:@"fast thumbs %@s apart, take %d", e, k++ % 2 + 1]];
+        if (k == 6) { NSString *l = self.app.staticTexts[@"log"].label; for (NSUInteger i = 0; i < MIN(l.length, 7000); i += 700) NSLog(@"RESULT TRACE thumblog #%02d %@", (int)(i / 700), [l substringWithRange:NSMakeRange(i, MIN(700, l.length - i))]); }
+    }
+}
 - (void)testSlidingInApp {
     [self inApp:@"thanks for your help today i really think this is the best keyboard" every:@"0" hold:@"0" scatter:@"0"
         want:@"Thanks for your help today I really think this is the best keyboard" named:@"slide to type, whole sentence"];

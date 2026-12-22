@@ -1,1 +1,1 @@
--only-testing:HarnessUITests/TypingTests/testRealKeyboard -only-testing:HarnessUITests/TypingTests/testRobotItself
+-only-testing:HarnessUITests/TypingTests/testFastThumbs
