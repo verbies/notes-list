@@ -153,6 +153,16 @@ extension WordModel {
     /// Needs `match` of it to be right (0.6 = 60%).
     func fix(_ typed: String, taps: [Tap], prev: String?, match: Double = 0.6, isReal: (String) -> Bool = { _ in false }) -> String? {
         guard ready else { return nil }
+        // "lmaoo", "okayyy": slang held on to for effect
+        var short = typed.lowercased()
+        while short.count > 2, let e = short.last, short.dropLast().last == e {
+            short.removeLast()
+            if protectedLower.contains(short) { return nil }
+        }
+        return likeliest(typed, taps: taps, prev: prev, match: match, isReal: isReal) ?? split(typed, taps: taps)
+    }
+
+    private func likeliest(_ typed: String, taps: [Tap], prev: String?, match: Double, isReal: (String) -> Bool) -> String? {
         let w = typed.lowercased()
         if w.count < 3 { return correction(for: typed, taps: taps, prev: prev, isReal: isReal) }
         if let f = Self.misspellings[w] { return f }
