@@ -1,0 +1,19 @@
+name: Keyboard tests
+
+# Types on the keyboard's logic with a simulated typist. Doesn't build or release anything.
+on:
+  workflow_dispatch:
+  push:
+    branches: [kb-engine]
+
+jobs:
+  engine:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simulated typing
+        run: |
+          mkdir -p out && cp ios/Keyboard/{words,protected,pairs}.txt out/
+          swiftc -O -o out/typing ios/Keyboard/WordModel.swift ios/Keyboard/TypingEngine.swift ios/Tests/engine/main.swift
+          ./out/typing -v
