@@ -155,6 +155,24 @@ func merged(_ sigma: Double, new: Bool, seed: UInt64) -> (Double, Double) {
     } }
     return (100 * Double(right) / Double(words), worst)
 }
+// The other side of being lenient: less common real words and names, typed fairly well, must survive
+do {
+    let pool = m.words.indices.filter { m.counts[$0] >= 1500 && m.counts[$0] < 25_000 && m.words[$0].count >= 3 && !m.words[$0].contains("'") }
+    let odd = ["torvald","brantley","zimmer","kowalski","oaxaca","figma","notion","calloway","pikachu","sriracha","kombucha","ramirez","delgado","tacoma","petrov","nakamura","hendrix","airtag","macbook","thrifted","y2k".filter { $0 != "2" },"grailed","poshmark","vinted"]
+    for sg in [0.1, 0.18, 0.26] {
+        rng = RNG(s: 77); var n = 0, hurt = 0, ex: [String] = [], n2 = 0, hurt2 = 0
+        func type(_ w: String) -> (String, [Tap]) {
+            var taps: [Tap] = []
+            for ch in w { let c = KeyGrid.center(ch)!, x = c.x + gauss() * sg, y = c.y + gauss() * sg
+                taps.append(Tap(x: x, y: y, typed: TapResolver.letter(x: x, y: y, priors: m.nextLetter(after: String(taps.map(\.typed)))))) }
+            return (String(taps.map(\.typed)), taps)
+        }
+        for _ in 0..<1500 { let w = m.words[pool[Int.random(in: 0..<pool.count, using: &rng)]], (t, taps) = type(w)
+            if t == w { n += 1; if let f = m.fix(t, taps: taps, prev: nil), f != w { hurt += 1; if ex.count < 12 { ex.append(w + ">" + f) } } } }
+        for _ in 0..<15 { for w in odd { let (t, taps) = type(w); if t == w { n2 += 1; if let f = m.fix(t, taps: taps, prev: nil), f != w { hurt2 += 1; if hurt2 % 9 == 1 { ex.append(w + ">" + f) } } } } }
+        print(String(format: "KEEP scatter %.2f: typed right but changed: less common words %.1f%%, unknown names %.1f%%", sg, 100 * Double(hurt) / Double(n), 100 * Double(hurt2) / Double(n2)), ex)
+    }
+}
 if CommandLine.arguments.contains("-hard") {
     for sg in [0.35, 0.42, 0.5] {
         rng = RNG(s: 9); var kinds: [String: Int] = [:], n = 0, shown = 0
@@ -167,14 +185,14 @@ if CommandLine.arguments.contains("-hard") {
                 let g = m.phrases(taps, prev: prev, limit: 8), at = g.firstIndex { $0.text == w }
                 let kind = (out == typed ? (m.count(typed) >= 1500 ? "left: real word" : "left: not a word") : "changed wrongly") + (at == 0 ? ", best guess was right" : at != nil ? ", right one was in the list" : ", right one not found")
                 kinds[kind, default: 0] += 1
-                if shown < 25 { shown += 1; print("HARD \(sg) \(w): \(typed) -> \(out) [\(kind)]", g.prefix(3).map { "\($0.text) \(String(format: "%.1f/%.1f/%.2f", $0.score, $0.cost, $0.wrong))" }) }
+                if shown < 14 { shown += 1; print("HARD \(sg) \(w): \(typed) -> \(out) [\(kind)]", g.prefix(3).map { "\($0.text) \(String(format: "%.1f/%.1f/%.2f", $0.score, $0.cost, $0.wrong))" }) }
             }
             prev = w
         } }
         print("HARD \(sg): \(n) words", kinds.sorted { $0.value > $1.value })
     }
 }
-for sg in [0.18, 0.22, 0.26, 0.3] {
+for sg in [0.18, 0.22, 0.26, 0.3, 0.36, 0.42, 0.5] {
     let a = merged(sg, new: false, seed: 31), b = merged(sg, new: true, seed: 31)
     print(String(format: "MERGED scatter %.2f: words right, build 14 %.1f%%, now %.1f%% (slowest %.0f ms)", sg, a.0, b.0, b.1))
 }

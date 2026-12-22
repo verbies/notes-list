@@ -48,11 +48,11 @@ extension WordModel {
         var beams = [[Path]](repeating: [], count: n + 3)
         var top = [Double](repeating: -.infinity, count: n + 3)
         beams[0] = [Path(lo: 0, hi: words.count, depth: 0, cost: 0, wrong: 0, lm: 0, rank: 0, last: first, done: .zero, count: 0)]
-        let maxWrong = Double(n) * 0.4 + 0.5
+        let maxWrong = Double(n) * 0.55 + 0.6
         var finals: [Phrase] = []
 
         func push(_ i: Int, _ p: Path) {
-            guard p.wrong <= maxWrong, p.cost <= 6 + Double(n) * 0.9 else { return }
+            guard p.wrong <= maxWrong, p.cost <= 7 + Double(n) * 1.15 else { return }
             var q = p
             q.rank = p.lm - p.cost + (p.depth == 0 ? -2 : log(max(1, cumulative[p.hi] - cumulative[p.lo]) / total))
             if q.rank < top[i] - 11 { return }
@@ -89,7 +89,7 @@ extension WordModel {
                     }
                 }
                 if i < n {
-                    for c in 0..<27 where costs[i][c] < 4.9 {
+                    for c in 0..<27 where costs[i][c] < 6.4 {
                         guard let (a, b) = narrow(p.lo, p.hi, p.depth, c) else { continue }
                         var q = p; q.lo = a; q.hi = b; q.depth += 1; q.skipped = false
                         q.cost += costs[i][c]
@@ -162,26 +162,47 @@ extension WordModel {
         return likeliest(typed, taps: taps, prev: prev, match: match, isReal: isReal) ?? split(typed, taps: taps)
     }
 
+    /// How sloppy the taps are decides how far a fix may go: taps in the middle of their keys were meant,
+    /// taps on the edges could have been the key next door.
     private func likeliest(_ typed: String, taps: [Tap], prev: String?, match: Double, isReal: (String) -> Bool) -> String? {
-        let w = typed.lowercased()
-        if w.count < 3 { return correction(for: typed, taps: taps, prev: prev, isReal: isReal) }
+        let w = typed.lowercased(), n = Double(w.count)
         if let f = Self.misspellings[w] { return f }
-        let own = count(w)
-        guard own < 1500, !protectedLower.contains(w), Set(w).count > 2 else { return nil }       // ("hahah")
-        let t = taps.count == w.count ? taps : Self.centerTaps(w)
-        // However common a word is, it can only be so far from where you tapped
-        let g = phrases(t, prev: prev, limit: 8).filter { $0.cost <= 3 + 0.75 * Double(w.count) }
+        let real = taps.count == w.count
+        let t = real ? taps : Self.centerTaps(w)
+        let literal = zip(t, w).reduce(0.0) { s, p in KeyGrid.index(p.1).map { s + Self.tapCosts(p.0)[$0] } ?? s }
+        // A letter on its own that isn't a word: next to I it's I, next to A it's A (u, k, r and so on are left: people mean those)
+        if w.count == 1 {
+            guard real, let c = w.first, "oljqsz".contains(c) else { return nil }
+            let k = Self.tapCosts(t[0]), i = k[8], a = k[0]
+            return min(i, a) < 2.6 ? (i < a ? "i" : "a") : nil
+        }
+        let own = count(w), sloppy = literal / n
+        if protectedLower.contains(w) || (Set(w).count <= 2 && w.count > 3) { return nil }
+        if w.count == 2, Self.shortForms.contains(w), sloppy < 0.35 || !real { return nil }
+        let cap = 3 + 0.75 * n + 2.5 * literal
+        let g = phrases(t, prev: prev, limit: 8).filter { $0.cost <= cap }
         guard let best = g.first(where: { $0.text != w }) else { return nil }
-        guard 1 - best.wrong / Double(max(w.count, best.text.count)) >= match else { return nil }
+        guard 1 - best.wrong / Double(max(w.count, best.text.count)) >= match - min(0.2, sloppy * 0.5) - (w.count < 4 ? 0.1 : 0) else { return nil }
         // "heyy", "sooo": a letter held on to on purpose
         let l = Array(w)
         if l[l.count - 1] == l[l.count - 2], w.hasPrefix(best.text) { return nil }
-        let literal = zip(t, w).reduce(0.0) { s, p in KeyGrid.index(p.1).map { s + Self.tapCosts(p.0)[$0] } ?? s }
+        if own >= Self.commonEnough || (own > 0 && w.count > 2) {
+            // It's a word already. Only change it when your taps were off-centre and the other word fits both them and
+            // the word before far better ("nut" typed on the edge of B, after a comma: "but")
+            guard let i = index(of: w) else { return nil }
+            let kept = logP(i, prev: prev.flatMap { index(of: $0) }) - literal * 1.25
+            let margin = own >= 1500 ? Self.realWordMargin : best.words > 1 ? 1 : max(3, 5 - 4 * sloppy)
+            guard best.score - kept >= margin, own < 1500 || (real && sloppy > 0.22 && best.words == 1) else { return nil }
+            if own < 1500 && sloppy < 0.3 && isReal(typed) { return nil }
+            return best.text
+        }
         // As if what you typed were a word we've never heard of; longer runs are less and less likely to be one
-        let unknown = -(14 + 1.05 * Double(w.count)) - literal
+        let unknown = -(14 + 1.05 * n) - literal * 2.2
         let next = g.first { $0.text != best.text && $0.text != w }
-        guard best.score > unknown, best.words > 1 && (next?.words ?? 1) > 1 || best.score - (next?.score ?? -.infinity) >= 0.2 else { return nil }
-        if own > 0 { guard best.score - (log(own / total) - literal) >= (best.words > 1 ? 1 : 5), !isReal(typed) else { return nil } }
+        guard best.score > unknown, best.words > 1 && (next?.words ?? 1) > 1 || best.score - (next?.score ?? -.infinity) >= (w.count == 2 && !real ? 2 : 0.15) else { return nil }
         return best.text
     }
+    /// Two-letter entries rarer than this are initials and noise
+    private static let commonEnough = 20_000.0
+    static var realWordMargin = 3.0
 }
