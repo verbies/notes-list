@@ -137,8 +137,12 @@
 - (BOOL)tapIn:(XCUIApplication *)a labels:(NSArray *)ls {
     for (int s = 0; s < 6; s++) {
         for (NSString *l in ls) {
-            XCUIElement *e = [[a descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:[NSPredicate predicateWithFormat:@"label BEGINSWITH[c] %@ AND (elementType == 75 OR elementType == 9 OR elementType == 48)", l]].firstMatch;
-            if ([e waitForExistenceWithTimeout:1.5] && e.isHittable) { [e tap]; [NSThread sleepForTimeInterval:1]; return YES; }
+            NSPredicate *p = [NSPredicate predicateWithFormat:@"label BEGINSWITH[c] %@ OR identifier ==[c] %@", l, l];
+            XCUIElementQuery *c = [a.cells matchingPredicate:p];
+            [c.firstMatch waitForExistenceWithTimeout:1.5];
+            for (XCUIElement *e in c.allElementsBoundByIndex) if (e.isHittable) { [e tap]; [NSThread sleepForTimeInterval:1]; return YES; }
+            for (XCUIElement *e in [a.buttons matchingPredicate:p].allElementsBoundByIndex) if (e.isHittable) { [e tap]; [NSThread sleepForTimeInterval:1]; return YES; }
+            for (XCUIElement *e in [a.staticTexts matchingPredicate:p].allElementsBoundByIndex) if (e.isHittable) { [e tap]; [NSThread sleepForTimeInterval:1]; return YES; }
         }
         [a swipeUp];
     }
