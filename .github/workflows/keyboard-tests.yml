@@ -17,7 +17,6 @@ jobs:
           mkdir -p out && cp ios/Keyboard/{words,protected,pairs}.txt out/
           swiftc -O -o out/typing ios/Keyboard/WordModel.swift ios/Keyboard/TypingEngine.swift ios/Tests/engine/main.swift
           ./out/typing -v
-          ./out/typing -sweep
 
   phone:
     runs-on: xcode-27

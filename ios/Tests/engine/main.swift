@@ -117,8 +117,9 @@ func expect(_ typed: String, _ want: String?, prev: String? = nil) {
 }
 print("typed cleanly, should be fixed")
 for (a, b) in [("teh", "the"), ("thr", "the"), ("tge", "the"), ("helo", "hello"), ("becuase", "because"), ("tomorow", "tomorrow"), ("definately", "definitely"), ("wprk", "work"), ("hoise", "house"), ("freind", "friend"), ("abiut", "about"), ("shoild", "should"), ("peopel", "people"), ("whrre", "where"), ("tonigjt", "tonight"), ("restaraunt", "restaurant"), ("packge", "package"), ("shiping", "shipping"), ("tommorow", "tomorrow"), ("beutiful", "beautiful"), ("somthing", "something"), ("wouod", "would"), ("gping", "going"), ("yoi", "you"), ("rhe", "the"), ("anf", "and"), ("seeyou", "see you"), ("inthe", "in the"), ("thisbis", "this is"), ("seevyou", "see you"), ("iam", "i am"), ("ofthe", "of the"), ("goingbto", "going to"), ("alot", "a lot"), ("thankyou", "thank you")] { expect(a, b) }
+expect("ae", "we", prev: "thinking")
 print("should be left alone")
-for w in ["lol", "idk", "kubectl", "verbies", "depop", "jaylon", "iphone", "wagwan", "npm", "sideload", "brat", "yeet", "cozy", "skibidi", "rizz", "tiktok", "xoxo", "hahaha", "hahah", "lmaoo", "yesss", "nooo", "pls", "thx", "gonna", "finna", "bussin", "asap", "eta", "hmu", "wyd", "wya", "ong", "delulu", "mochi", "zaid", "kaylee", "tesla", "bmw", "ugg", "yeezy", "vscode", "github", "vercel", "cloudflare", "gpt", "soo", "okayy", "heyy", "byee", "brooo", "ily"] { expect(w, nil) }
+for w in ["ox", "tv", "uk", "yo", "hm", "eh", "pa", "lol", "idk", "kubectl", "verbies", "depop", "jaylon", "iphone", "wagwan", "npm", "sideload", "brat", "yeet", "cozy", "skibidi", "rizz", "tiktok", "xoxo", "hahaha", "hahah", "lmaoo", "yesss", "nooo", "pls", "thx", "gonna", "finna", "bussin", "asap", "eta", "hmu", "wyd", "wya", "ong", "delulu", "mochi", "zaid", "kaylee", "tesla", "bmw", "ugg", "yeezy", "vscode", "github", "vercel", "cloudflare", "gpt", "soo", "okayy", "heyy", "byee", "brooo", "ily"] { expect(w, nil) }
 if CommandLine.arguments.contains("-v") { _ = run(.new, sigma: 0.22, seed: 4242, verbose: true) }
 
 print("slide to type")

@@ -43,9 +43,9 @@ enum KeyGrid {
 
 enum TapResolver {
     /// Inside this much of a key (in key units from its centre) the tap is always that key. The drawn key reaches 0.42.
-    static var anchorX = 0.36, anchorY = 0.36
-    static var sigma = 0.36
-    static var least = 0.4, most = 2.5       // how far the next-letter odds can push
+    static var anchorX = 0.32, anchorY = 0.32
+    static var sigma = 0.26
+    static var least = 0.25, most = 4.0      // how far the next-letter odds can push
 
     /// Which letter a tap means. `priors`: how likely each letter is to come next, if known.
     static func letter(x: Double, y: Double, priors: [Character: Double]?) -> Character {
@@ -218,7 +218,8 @@ extension WordModel {
         let w = typed.lowercased()
         if let fix = Self.misspellings[w] { return fix }
         let own = count(w)
-        guard w.count >= 2, own < 1500, !protectedLower.contains(w) else { return nil }
+        // Two-letter entries below this are mostly initials and noise ("ae", "ga"); the ones people type on purpose are in shortForms
+        guard w.count >= 2, own < (w.count == 2 ? 8000 : 1500), !protectedLower.contains(w) else { return nil }
         if w.count == 2 && Self.shortForms.contains(w) { return nil }
         let t = taps.count == w.count ? taps : Self.centerTaps(w)
         let g = decode(t, prev: prev, limit: 6)
@@ -244,7 +245,7 @@ extension WordModel {
         return best.word
     }
     private static let unknownWord = -16.5
-    private static let shortForms: Set<String> = ["tx", "nj", "nc", "sc", "ny", "ca", "uk", "eu", "rn", "bc", "fb", "gm", "gn", "jk", "nm", "np", "ty", "yw", "ur", "tv", "pc", "id", "dm", "ig", "yt", "vs", "ft", "lb", "oz", "cm", "mm", "km", "kg", "pm", "am", "st", "rd", "hr", "hq", "ai", "ui", "ux", "qr", "pr", "ps", "xl", "xs", "sm", "lg", "fl", "az", "va", "wa", "co", "de", "la", "el", "ew", "aw", "eh", "uh", "um", "hm", "ow", "oi", "yo", "ya", "ye", "ex", "gg", "gl", "wp", "tf", "af", "fs", "gf", "bf", "ok", "kk", "lo", "hi", "ha", "he", "bs", "os", "ip", "io"]
+    private static let shortForms: Set<String> = ["tx", "nj", "nc", "sc", "ny", "ca", "uk", "eu", "rn", "bc", "fb", "gm", "gn", "jk", "nm", "np", "ty", "yw", "ur", "tv", "pc", "id", "dm", "ig", "yt", "vs", "ft", "lb", "oz", "cm", "mm", "km", "kg", "pm", "am", "st", "rd", "hr", "hq", "ai", "ui", "ux", "qr", "pr", "ps", "ox", "ax", "pi", "pa", "ma", "xx", "mr", "ms", "dr", "jr", "oy", "en", "es", "le", "un", "du", "te", "mi", "su", "xl", "xs", "sm", "lg", "fl", "az", "va", "wa", "co", "de", "la", "el", "ew", "aw", "eh", "uh", "um", "hm", "ow", "oi", "yo", "ya", "ye", "ex", "gg", "gl", "wp", "tf", "af", "fs", "gf", "bf", "ok", "kk", "lo", "hi", "ha", "he", "bs", "os", "ip", "io"]
 
     static func centerTaps(_ w: String) -> [Tap] {
         w.map { c in let p = KeyGrid.center(c) ?? (0, 0); return Tap(x: p.x, y: p.y, typed: c) }
