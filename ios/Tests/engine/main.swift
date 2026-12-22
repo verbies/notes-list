@@ -155,6 +155,25 @@ func merged(_ sigma: Double, new: Bool, seed: UInt64) -> (Double, Double) {
     } }
     return (100 * Double(right) / Double(words), worst)
 }
+if CommandLine.arguments.contains("-hard") {
+    for sg in [0.35, 0.42, 0.5] {
+        rng = RNG(s: 9); var kinds: [String: Int] = [:], n = 0, shown = 0
+        for s in text { var prev: String?; for w in s {
+            var taps: [Tap] = []
+            for ch in w { let c = KeyGrid.center(ch)!, x = c.x + gauss() * sg, y = c.y + gauss() * sg
+                taps.append(Tap(x: x, y: y, typed: TapResolver.letter(x: x, y: y, priors: m.nextLetter(after: String(taps.map(\.typed)), prev: prev)))) }
+            let typed = String(taps.map(\.typed)), out = m.fix(typed, taps: taps, prev: prev) ?? typed; n += 1
+            if out != w {
+                let g = m.phrases(taps, prev: prev, limit: 8), at = g.firstIndex { $0.text == w }
+                let kind = (out == typed ? (m.count(typed) >= 1500 ? "left: real word" : "left: not a word") : "changed wrongly") + (at == 0 ? ", best guess was right" : at != nil ? ", right one was in the list" : ", right one not found")
+                kinds[kind, default: 0] += 1
+                if shown < 25 { shown += 1; print("HARD \(sg) \(w): \(typed) -> \(out) [\(kind)]", g.prefix(3).map { "\($0.text) \(String(format: "%.1f/%.1f/%.2f", $0.score, $0.cost, $0.wrong))" }) }
+            }
+            prev = w
+        } }
+        print("HARD \(sg): \(n) words", kinds.sorted { $0.value > $1.value })
+    }
+}
 for sg in [0.18, 0.22, 0.26, 0.3] {
     let a = merged(sg, new: false, seed: 31), b = merged(sg, new: true, seed: 31)
     print(String(format: "MERGED scatter %.2f: words right, build 14 %.1f%%, now %.1f%% (slowest %.0f ms)", sg, a.0, b.0, b.1))
