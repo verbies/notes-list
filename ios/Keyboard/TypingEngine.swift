@@ -262,7 +262,7 @@ extension WordModel {
         func ok(_ x: String) -> Double? {
             let n = count(x)
             if x.count == 1 { return x == "a" || x == "i" ? log(n) : nil }
-            return n >= (x.count == 2 ? 20_000 : 3_000) ? log(n) : nil
+            return n >= (x.count == 2 ? 20_000 : 5_000) ? log(n) : nil
         }
         var best: (String, Double)?
         func consider(_ a: String, _ b: String, penalty: Double) {

@@ -690,7 +690,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         let w = Self.trailingWord(t)
         if w.isEmpty {
             // Two spaces in a row is how a sentence ends, but only right after the first one
-            if t.last == " " { return Date().timeIntervalSince(lastSpace) < 0.7 ? 0.25 : 0.01 }
+            if t.last == " " { return Date().timeIntervalSince(lastSpace) < 0.7 ? 0.03 : 0.01 }
             return t.isEmpty || t.last == "\n" ? 0.02 : 0.8        // after a comma, a number...
         }
         return WordModel.shared.endChance(w.lowercased().replacingOccurrences(of: "’", with: "'"))

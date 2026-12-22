@@ -559,7 +559,7 @@ final class KeysView: UIView {
                 }
                 // A thumb rolling as it lifts keeps the key it landed on; a slower slide moves to the key under it
                 // (fast typing pulls the thumb toward its next key before it's off the glass, which isn't a slide at all)
-                guard moved > metrics.pitch * 0.6, now - tr.start > 0.25, tr.speed < 350, let hit = resolve(pt),
+                guard moved > metrics.pitch * 0.6, now - tr.start > 0.25, tr.speed < 350, !tr.leftFast || now - tr.start > 0.7, let hit = resolve(pt),
                       case .char(let s) = hit.key.kind, hit.key.kind != tr.key.kind else { continue }
                 release(tr)
                 tr.slid = true
@@ -592,6 +592,7 @@ final class KeysView: UIView {
     private func isSlide(_ tr: Track, _ now: TimeInterval) -> Bool {
         guard swipeOn, layer_ == .letters, tr.key.row < 3, tr.tap != nil, !tr.accent, !tr.slid, tr.leftFast else { return false }
         let t = now - tr.start, l = tr.length / metrics.pitch
+        if l > 5 { return true }         // no tap drags across five keys
         return tr.start - lastTap < 0.6 ? t > 0.32 && l > 3 : t > 0.2 && l > 2
     }
     /// When the last letter or space was typed by tapping
