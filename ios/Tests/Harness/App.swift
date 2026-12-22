@@ -29,6 +29,33 @@ final class Typist {
     init(_ k: KeysView) { keys = k }
     func rnd() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 33) / Double(1 << 31) }
     func gauss() -> Double { sqrt(-2 * log(max(1e-9, rnd()))) * cos(2 * .pi * rnd()) }
+    /// Slides through each word's letters, 120 points a second like a real screen
+    func slide(_ words: [String], done: @escaping () -> Void) {
+        var t = 0.2
+        for w in words {
+            var pts: [CGPoint] = []
+            for ch in w {
+                guard let k = keys.keys.first(where: { $0.kind == .char(String(ch)) }) else { continue }
+                let q = CGPoint(x: k.frame.midX + gauss() * 5, y: k.frame.midY + gauss() * 6)
+                if let p = pts.last {
+                    let n = max(1, Int(hypot(q.x - p.x, q.y - p.y) / 9))
+                    for i in 1...n { pts.append(CGPoint(x: p.x + (q.x - p.x) * CGFloat(i) / CGFloat(n), y: p.y + (q.y - p.y) * CGFloat(i) / CGFloat(n))) }
+                } else { pts.append(q) }
+            }
+            let touch = FakeTouch(pts[0], 0)
+            for (i, p) in pts.enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + t) { [self] in
+                    touch.p = p; touch.time = CACurrentMediaTime()
+                    if i == 0 { keys.touchesBegan([touch], with: nil) } else { keys.touchesMoved([touch], with: nil) }
+                    if i == pts.count - 1 { keys.touchesEnded([touch], with: nil) }
+                }
+                t += 0.0083
+            }
+            t += 0.25
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + t + 0.5, execute: done)
+    }
+
     func run(_ s: String, every: Double, hold: Double, scatter: Double, done: @escaping () -> Void) {
         var t = 0.2
         for ch in s {
@@ -87,6 +114,7 @@ final class Root: UIViewController {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             self.typist = Typist(k)
+            if e == 0 { self.typist?.slide(text.split(separator: " ").map(String.init)) { self.finished = true }; return }
             self.typist?.run(text, every: e, hold: h, scatter: s) { self.finished = true }
         }
     }
@@ -109,7 +137,7 @@ final class Root: UIViewController {
         m["pressed"] = [Double(KeysView.pressed), Double(KeysView.recovered), WordModel.shared.ready ? 1 : 0]
         if let j = try? JSONSerialization.data(withJSONObject: m) { map.accessibilityValue = String(decoding: j, as: UTF8.self) }
         map.accessibilityLabel = field.text
-        logLabel.accessibilityLabel = "control \(control.count)\(finished ? " finished" : "")"
+        logLabel.accessibilityLabel = "control \(control.count)\(KeysView.lastPath)\(finished ? " finished" : "")"
     }
     private func keysView(in v: UIView) -> KeysView? { (v as? KeysView) ?? v.subviews.lazy.compactMap { self.keysView(in: $0) }.first }
 }

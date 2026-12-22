@@ -652,6 +652,14 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         keysView.repaint()
     }
 
+    func keysShiftOn() {
+        shift = .on
+        keysView.shift = shift
+        keysView.repaint()
+    }
+
+    func keysAfterSpace() -> Bool { (entry == .none ? contextBefore() : entryText).last == " " }
+
     func keysShiftUp(chorded: Bool) {
         shiftHeld = false
         guard chorded, shift == .on else { return }

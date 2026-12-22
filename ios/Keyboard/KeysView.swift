@@ -15,6 +15,8 @@ protocol KeysViewDelegate: AnyObject {
     func keysReturn()
     /// Shift reacts the moment it's touched; `chorded` on release: letters were typed while it was held (or it was slid onto one)
     func keysShiftDown()
+    /// Shift was slid onto a letter: that letter is a capital
+    func keysShiftOn()
     func keysShiftUp(chorded: Bool)
     func keysLayer(_ l: Layer)
     func keysEmoji()
@@ -29,6 +31,8 @@ protocol KeysViewDelegate: AnyObject {
     func keysSwipe(_ path: [(x: Double, y: Double)])
     /// Chance of each letter coming next in the word being typed (nil at the start of a word)
     func keysLetterPriors() -> [Character: Double]?
+    /// The last thing typed was a space
+    func keysAfterSpace() -> Bool
 }
 
 /// Reads touches the moment the screen reports them. iOS holds touches near the screen edges back from normal views
@@ -125,6 +129,11 @@ final class KeysView: UIView {
         var isMod: Bool { mod != nil }
     }
     private var tracks: [ObjectIdentifier: Track] = [:]
+    /// The last space was tapped above the space bar itself
+    private var spaceWasHigh = false
+    #if HARNESS
+    static var lastPath = ""
+    #endif
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -272,12 +281,18 @@ final class KeysView: UIView {
     private func resolve(_ pt: CGPoint) -> (key: KeyDef, tap: KeyTap?)? {
         guard !keys.isEmpty else { return nil }
         let rowH = metrics.keyH + metrics.gapV
-        let r = max(0, min(3, Int(floor((pt.y - top + metrics.gapV / 2) / rowH))))
+        var r = max(0, min(3, Int(floor((pt.y - top + metrics.gapV / 2) / rowH))))
+        // The gap above shift and delete belongs to the letters above it: a low tap on L must never delete
+        if r == 2, let fn = keys.first(where: { ($0.kind == .delete || $0.kind == .shift) && pt.x >= $0.frame.minX - metrics.gap && pt.x <= $0.frame.maxX + metrics.margin }),
+           pt.y < fn.frame.minY + 1 { r = 1 }
         // Space reaches up to the bottom edges of Z X C V B N M and takes the whole gap on either side
         if r >= 2, let sp = keys.first(where: { $0.kind == .space }) {
             let f = sp.frame
             if r == 3 && pt.x >= f.minX - metrics.gap * 0.95 && pt.x <= f.maxX + metrics.gap * 0.95 { return (sp, nil) }
-            if r == 2 && pt.x >= f.minX && pt.x <= f.maxX && pt.y > f.minY - metrics.gapV { return (sp, nil) }
+            if r == 2 && pt.x >= f.minX && pt.x <= f.maxX && pt.y > f.minY - metrics.gapV {
+                // ...except straight after a space, when a tap between the two is a letter that starts the next word
+                if spaceWasHigh || delegate?.keysAfterSpace() != true { return (sp, nil) }
+            }
         }
         var best: KeyDef?, bestD = CGFloat.greatestFiniteMagnitude
         for k in keys where k.row == r {
@@ -287,7 +302,8 @@ final class KeysView: UIView {
         }
         guard let b = best else { return nil }
         guard layer_ == .letters, r < 3, case .char = b.kind else { return (b, nil) }
-        let g = grid(pt)
+        var g = grid(pt)
+        g.y = max(Double(r) - 0.5, min(Double(r) + 0.499, g.y))      // the row is already decided
         let c = offsets?.corrected(x: g.x, y: g.y) ?? g
         let ch = TapResolver.letter(x: c.x, y: c.y, priors: delegate?.keysLetterPriors())
         let tap = KeyTap(rawX: g.x, rawY: g.y, tap: Tap(x: c.x, y: c.y, typed: ch))
@@ -394,6 +410,7 @@ final class KeysView: UIView {
                 tr.rep = r
             }
         case .space:
+            spaceWasHigh = tr.origin.y < k.frame.minY
             paint(k, pressed: true)
             tr.lp = after(0.4, tr) { v, tr in
                 tr.trackpad = true
@@ -489,14 +506,14 @@ final class KeysView: UIView {
                 if hit.key.kind == tr.key.kind { continue }
                 release(tr)
                 // Sliding off shift always means a capital, even if it was already on when touched
-                if case .shift = tr.mod, !tr.slid, shift == .off { delegate?.keysShiftDown() }
+                if case .shift = tr.mod, !tr.slid, shift == .off { delegate?.keysShiftOn() }
                 tr.slid = true
                 tr.key = hit.key
                 tr.tap = hit.tap
                 press(tr)
                 scheduleAccents(tr, s)
             case .char:
-                tr.path.append(pt)
+                for c in event?.coalescedTouches(for: t) ?? [t] { tr.path.append(c.location(in: self)) }
                 // A quick move across more than a key is slide to type
                 if swipeOn, layer_ == .letters, tr.key.row < 3, tr.tap != nil, moved > metrics.pitch * 1.25, now - tr.start < 0.5,
                    !tracks.values.contains(where: { $0 !== tr && !$0.done }) {
@@ -549,6 +566,13 @@ final class KeysView: UIView {
             if tr.swipe {
                 tr.path.append(pt)
                 endSwipe(tr)
+                continue
+            }
+            if case .char = tr.key.kind, swipeOn, layer_ == .letters, tr.tap != nil, !tr.accent, !tr.slid, tr.held < 0.5,
+               hypot(pt.x - tr.origin.x, pt.y - tr.origin.y) > metrics.pitch * 1.25 {
+                tr.path.append(pt)
+                endSwipe(tr)
+                finish(tr)
                 continue
             }
             // Return, emoji and paste can be called off by sliding away
@@ -636,6 +660,9 @@ final class KeysView: UIView {
         hideTrail()
         tr.done = true
         let pts = tr.path.map { grid($0) }
+        #if HARNESS
+        Self.lastPath += " [\(tr.path.count)] " + pts.map { String(format: "%.1f,%.1f", $0.x, $0.y) }.joined(separator: " ")
+        #endif
         delegate?.keysSwipe(pts)
     }
 

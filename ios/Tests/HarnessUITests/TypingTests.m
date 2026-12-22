@@ -85,6 +85,10 @@
     [self inApp:s every:@"0.075" hold:@"0.11" scatter:@"0.18" want:w named:@"13 a second, sloppy"];
     [self inApp:s every:@"0.075" hold:@"0.11" scatter:@"0.22" want:w named:@"13 a second, very sloppy"];
 }
+- (void)testSlidingInApp {
+    [self inApp:@"thanks for your help today i really think this is the best keyboard" every:@"0" hold:@"0" scatter:@"0"
+        want:@"Thanks for your help today I really think this is the best keyboard" named:@"slide to type, whole sentence"];
+}
 - (void)testRobotItself {
     CGPoint c = CGPointMake(200, 330);
     XCSynthesizedEventRecord *r = [self record];
@@ -165,6 +169,7 @@
 - (void)testSlideToType {
     for (NSString *w in @[@"thanks", @"for", @"your", @"help", @"today"]) [self swipe:w];
     [self shot:@"after-slide"];
+    NSLog(@"RESULT TRACE slide paths %@", self.app.staticTexts[@"log"].label);
     [self check:@"Thanks for your help today" named:@"slide to type"];
 }
 - (void)testPages {
