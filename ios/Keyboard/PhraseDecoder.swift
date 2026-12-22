@@ -39,7 +39,7 @@ extension WordModel {
         // Spelling slips, not thumb slips: a vowel for another vowel, c for s or k, and so on
         if n >= 5 { for i in 0..<n { if let k = KeyGrid.index(taps[i].typed) { for c in Self.soundsLike[k] { costs[i][c] = min(costs[i][c], 3.3) } } } }
         let typed = taps.map { KeyGrid.index($0.typed) ?? 26 }
-        var extra = [Double](repeating: 4.0, count: n)
+        var extra = [Double](repeating: 4.5, count: n)
         for i in 0..<n { for j in [i - 1, i + 1] where j >= 0 && j < n {
             let d = hypot(taps[i].x - taps[j].x, taps[i].y - taps[j].y)
             if d < 1.15 { extra[i] = min(extra[i], d < 0.5 ? 2.2 : 3.2) }
@@ -116,7 +116,7 @@ extension WordModel {
                     for c in 0..<27 {
                         guard let (a, b) = narrow(p.lo, p.hi, p.depth, c) else { continue }
                         var q = p; q.lo = a; q.hi = b; q.depth += 1; q.skipped = true
-                        q.cost += c == 26 ? 0.6 : c == before ? 0.9 : p.depth == 0 ? 4.2 : 3.5
+                        q.cost += c == 26 ? 0.6 : c == before ? 0.9 : p.depth == 0 ? 4.6 : 3.8
                         q.wrong += c == 26 ? 0.1 : c == before ? 0.5 : 0.75
                         push(i, q)
                     }
@@ -174,7 +174,7 @@ extension WordModel {
         if w.count == 1 {
             guard real, let c = w.first, "oljqsz".contains(c) else { return nil }
             let k = Self.tapCosts(t[0]), i = k[8], a = k[0]
-            return min(i, a) < 2.6 ? (i < a ? "i" : "a") : nil
+            return min(i, a) < 4 ? (i < a ? "i" : "a") : nil
         }
         let own = count(w), sloppy = literal / n
         if protectedLower.contains(w) || (Set(w).count <= 2 && w.count > 3) { return nil }

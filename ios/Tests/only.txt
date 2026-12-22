@@ -1,0 +1,1 @@
+-only-testing:HarnessUITests/TypingTests/testFastThumbs -only-testing:HarnessUITests/TypingTests/testOverlapping -only-testing:HarnessUITests/TypingTests/testCorrections
