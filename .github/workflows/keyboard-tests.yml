@@ -40,6 +40,9 @@ jobs:
           grep -E 'error:|RESULT |Test Case.*(passed|failed)|TEST (SUCC|FAIL)|crash' test.log | sort -u | head -120
           [ $code -ne 0 ] && tail -30 test.log
           xcrun xcresulttool export attachments --path res.xcresult --output-path shots || true
+          for f in shots/*.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 55 "$f" --out s.jpg >/dev/null && echo "SHOT $(basename "$f") $(base64 -i s.jpg | tr -d '\n')"
+          done
           exit $code
       - uses: actions/upload-artifact@v4
         if: always()
