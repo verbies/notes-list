@@ -142,7 +142,7 @@ final class KeysView: UIView {
             let t = l == .numbers ? "123" : l == .symbols ? "#+=" : "ABC"
             c.configure(kind: k.kind, title: t, symbol: nil, font: .systemFont(ofSize: 16 + d, weight: w), palette: p, pressed: pressed)
         case .emoji:
-            c.configure(kind: k.kind, title: nil, symbol: "face.smiling.inverse", symbolPoint: 20.5, symbolWeight: .regular, font: .systemFont(ofSize: 16), palette: p, pressed: pressed)
+            c.configure(kind: k.kind, title: nil, symbol: "face.smiling.fill", symbolPoint: 20.5, symbolWeight: .regular, font: .systemFont(ofSize: 16), palette: p, pressed: pressed)
         case .clip:
             c.configure(kind: k.kind, title: nil, symbol: "doc.on.clipboard", symbolPoint: 19, symbolWeight: .regular, font: .systemFont(ofSize: 16), palette: p, pressed: pressed)
         }
@@ -171,6 +171,14 @@ final class KeysView: UIView {
             let d = pt.x < k.frame.minX ? k.frame.minX - pt.x : pt.x > k.frame.maxX ? pt.x - k.frame.maxX : 0
             let score = d * 1000 + abs(pt.x - k.frame.midX)
             if score < bestD { bestD = score; best = i }
+        }
+        // The space bar's target is bigger than the key, like the system keyboard's: it takes the whole gap
+        // on either side and reaches up into the lower part of the gap above it
+        if let sp = keys.firstIndex(where: { $0.kind == .space }) {
+            let f = keys[sp].frame
+            let wideX = pt.x >= f.minX - metrics.gap && pt.x <= f.maxX + metrics.gap
+            if r == 3 && wideX && pt.x >= f.minX - metrics.gap * 0.95 && pt.x <= f.maxX + metrics.gap * 0.95 { return sp }
+            if r == 2 && pt.x >= f.minX && pt.x <= f.maxX && pt.y > f.minY - metrics.gapV * 0.75 { return sp }
         }
         guard let b = best, layer_ == .letters, isChar(b), let priors = delegate?.keysLetterPriors() else { return best }
         let sx = metrics.pitch * 0.38, sy = rowH * 0.38

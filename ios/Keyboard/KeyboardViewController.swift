@@ -1,4 +1,5 @@
 import UIKit
+import AudioToolbox
 
 /// Plays the system key click (respects Settings › Sounds › Keyboard Clicks)
 final class KeyboardInputView: UIInputView, UIInputViewAudioFeedback {
@@ -56,6 +57,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     override func viewDidLoad() {
         super.viewDidLoad()
         WordModel.shared.loadInBackground()
+        loadLexicon()
         bgView.isUserInteractionEnabled = false
         bgView.layer.cornerRadius = 28
         bgView.layer.cornerCurve = .continuous
@@ -112,6 +114,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
         undelayTouches()
         writeStatus()
     }
@@ -144,6 +147,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         updateAppearance()
         // Our own keystrokes already refreshed everything; only react to cursor moves and field changes
         if Date().timeIntervalSince(lastOwnEdit) < 0.15 { return }
+        priorCache = nil
         autoCap()
         updateReturn()
         updateSuggestions()
@@ -328,13 +332,24 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     // MARK: Keys
 
+    private let soundQueue = DispatchQueue(label: "notes.keyboard.click", qos: .userInteractive)
     func keysFeedback() {
-        // Click after the touch is handled, so the sound never holds up the next key
-        if prefs.theme.sound { DispatchQueue.main.async { UIDevice.current.playInputClick() } }
+        guard prefs.theme.sound else { return }
+        // The click plays off the main thread, so it can never hold up the next key
+        if hasFullAccess { soundQueue.async { AudioServicesPlaySystemSound(1104) } }
+        else { DispatchQueue.main.async { UIDevice.current.playInputClick() } }
     }
 
     /// Next-letter odds for the invisible key targets, from the letters typed so far in this word
     func keysLetterPriors() -> [Character: Double]? {
+        if let p = priorCache { return p.isEmpty ? nil : p }
+        let r = computePriors()
+        priorCache = r ?? [:]
+        return r
+    }
+    /// Worked out once per keystroke, not on every touch
+    private var priorCache: [Character: Double]?
+    private func computePriors() -> [Character: Double]? {
         var prefix = ""
         let src = entry == .none ? contextBefore() : entryText
         for ch in src.reversed() {
@@ -551,6 +566,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
 
     private func afterEdit() {
         lastOwnEdit = Date()
+        priorCache = nil
         autoCap()
         updateReturn()
         updateSuggestions()
@@ -646,14 +662,47 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             && kt != .URL && kt != .emailAddress && kt != .webSearch && kt != .twitter && kbLayer == .letters
     }
 
-    /// Words you've un-corrected (backspace right after a correction) are left alone from then on
+    // MARK: When to leave a word alone (modelled on how iOS decides)
+    // - real words, even rare ones Apple's spell checker knows, are never changed
+    // - brands, products, names and slang in protected.txt are never changed (iphone only gets its capitals: iPhone)
+    // - your Contacts names and Text Replacements (Settings › General › Keyboard) count as words
+    // - backspace right after a correction undoes it, and that word is left alone from then on
+    // - a word you type and keep twice is learned
+    // - capitalised words mid-sentence (names), words with numbers or inner capitals are left alone
+
     private var learned: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "learnedWords") ?? [])
     private func learn(_ w: String) {
-        learned.insert(w.lowercased())
-        UserDefaults.standard.set(Array(learned.suffix(2000)), forKey: "learnedWords")
+        let lw = w.lowercased()
+        guard !lw.isEmpty, !learned.contains(lw) else { return }
+        learned.insert(lw)
+        UserDefaults.standard.set(Array(learned.suffix(3000)), forKey: "learnedWords")
     }
 
-    /// A capitalised word in the middle of a sentence is probably a name: don't correct it
+    private var seenUnknown: [String: Int] = (UserDefaults.standard.dictionary(forKey: "seenUnknown") as? [String: Int]) ?? [:]
+    private func noteKept(_ w: String) {
+        let lw = w.lowercased()
+        let n = (seenUnknown[lw] ?? 0) + 1
+        if n >= 2 { learn(lw); seenUnknown[lw] = nil } else { seenUnknown[lw] = n }
+        if seenUnknown.count > 500 { seenUnknown = [:] }
+        UserDefaults.standard.set(seenUnknown, forKey: "seenUnknown")
+    }
+
+    /// Contacts names and Text Replacements from iOS
+    private var lexiconWords: Set<String> = []
+    private var replacements: [String: String] = [:]
+    private func loadLexicon() {
+        requestSupplementaryLexicon { [weak self] lex in
+            var words = Set<String>(), rep = [String: String]()
+            for e in lex.entries {
+                let input = e.userInput.lowercased(), text = e.documentText
+                if input != text.lowercased() && !input.contains(" ") { rep[input] = text }
+                for part in (input + " " + text.lowercased()).split(whereSeparator: { !$0.isLetter && $0 != "'" }) { words.insert(String(part)) }
+            }
+            DispatchQueue.main.async { self?.lexiconWords = words; self?.replacements = rep }
+        }
+    }
+
+    /// A capitalised word in the middle of a sentence is probably a name
     private func looksLikeName(_ w: String) -> Bool {
         guard let f = w.first, f.isUppercase, w.count > 1 else { return false }
         let before = contextBefore().dropLast(w.count).trimmingCharacters(in: .whitespaces)
@@ -661,26 +710,54 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         return !".!?\n".contains(l)
     }
 
-    /// Contractions are instant; spelling fixes come from the background check made while you typed the word
+    /// Real words Apple's spell checker accepts that aren't in our word list (filled in the background)
+    private var checkerValid: Set<String> = []
+    private var guessCache: [String: [String]] = [:]
+
+    private func isKnown(_ lw: String) -> Bool {
+        WordModel.shared.contains(lw) || WordModel.shared.protectedLower.contains(lw) || learned.contains(lw)
+            || lexiconWords.contains(lw) || checkerValid.contains(lw)
+    }
+
+    /// What pressing space would change the current word to, if anything
     private func correction(for w: String) -> String? {
         guard autocorrectAllowed, !w.isEmpty else { return nil }
-        if let c = Self.contractions[w.lowercased()] { return c.isEmpty ? nil : matchCase(c, like: w == "i" ? "I" : w) }
-        return fixCache.word == w ? fixCache.fix : nil
+        let lw = w.lowercased().replacingOccurrences(of: "’", with: "'")
+        if let c = Self.contractions[lw] { return c.isEmpty ? nil : matchCase(c, like: w == "i" ? "I" : w) }
+        if learned.contains(lw) || lexiconWords.contains(lw) { return nil }
+        if let proper = WordModel.shared.properCase[lw] { return w == lw && proper != w ? proper : nil }
+        if WordModel.shared.protectedLower.contains(lw) || checkerValid.contains(lw) { return nil }
+        if w.contains(where: { $0.isNumber }) || w.dropFirst().contains(where: { $0.isUppercase }) || looksLikeName(w) { return nil }
+        guard let f = WordModel.shared.correction(for: lw, extra: guessCache[lw] ?? []) else { return nil }
+        return matchCase(f, like: w)
     }
 
     private func autocorrectWord() {
         let w = currentWord()
-        guard let f = correction(for: w), f != w else { return }
+        guard !w.isEmpty else { return }
+        let lw = w.lowercased()
+        // Your Text Replacements first, exactly like the system keyboard
+        if let r = replacements[lw] {
+            for _ in 0..<w.count { textDocumentProxy.deleteBackward() }
+            textDocumentProxy.insertText(r)
+            lastCorrection = (w, r)
+            return
+        }
+        guard let f = correction(for: w), f != w else {
+            if autocorrectAllowed && !isKnown(lw) && w.count >= 2 { noteKept(w) }
+            return
+        }
         for _ in 0..<w.count { textDocumentProxy.deleteBackward() }
         textDocumentProxy.insertText(f)
         lastCorrection = (w, f)
     }
 
+    // MARK: Suggestions bar (predictions only appear here; nothing you type changes while you type it)
+
     private var barItems: [String] = []
-    private var fixCache: (word: String, fix: String?) = ("", nil)
     private var suggGen = 0
     private var suggWork: DispatchWorkItem?
-    private let suggQueue = DispatchQueue(label: "notes.keyboard.suggest", qos: .userInitiated)
+    private let suggQueue = DispatchQueue(label: "notes.keyboard.suggest", qos: .utility)
 
     private func updateSuggestions() {
         let showBar = kb.sugg && entry == .none && mode == .keys
@@ -695,43 +772,41 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
             }
             return
         }
-        let allowFix = autocorrectAllowed && Self.contractions[w.lowercased()] == nil
-            && !learned.contains(w.lowercased()) && !looksLikeName(w)
-        let wantInline = prefs.theme.inline && inline.isEmpty && kbLayer == .letters
+        let lw = w.lowercased()
+        let needCheck = !isKnown(lw) && autocorrectAllowed
         let lang = self.lang, ck = checker
         let model = WordModel.shared
+        // Runs once typing pauses for a moment, never between fast keystrokes
         let work = DispatchWorkItem { [weak self] in
-            let lw = w.lowercased()
-            let range = NSRange(location: 0, length: (w as NSString).length)
-            let known = model.count(lw) >= 3000
-            let miss = !known && ck.rangeOfMisspelledWord(in: w, range: range, startingAt: 0, wrap: false, language: lang).location != NSNotFound
-            let guesses = miss ? (ck.guesses(forWordRange: range, in: w, language: lang) ?? []) : []
-            // Autocorrect: the likeliest word given how common it is and which keys are near the ones you hit
-            let fix = allowFix && miss ? model.correction(for: lw, extra: guesses) : nil
-            // Inline prediction: the rest of the word, when one word is the clear favourite
-            let full = wantInline && !miss ? model.completion(for: lw) : nil
-            let completions = showBar ? Array((ck.completions(forPartialWordRange: range, in: w, language: lang) ?? []).prefix(6)) : []
+            let comps = showBar ? model.completions(for: lw, limit: 4) : []
+            var valid = false
+            var guesses: [String] = []
+            if needCheck {
+                let range = NSRange(location: 0, length: (w as NSString).length)
+                valid = ck.rangeOfMisspelledWord(in: w, range: range, startingAt: 0, wrap: false, language: lang).location == NSNotFound
+                if !valid { guesses = ck.guesses(forWordRange: range, in: w, language: lang) ?? [] }
+            }
             DispatchQueue.main.async {
                 guard let self, gen == self.suggGen else { return }
-                self.fixCache = (w, fix.map { self.matchCase($0, like: w) })
-                if let full, self.inline.isEmpty, self.currentWord() == w {
-                    self.showInline(String(full.dropFirst(lw.count)))
+                if needCheck {
+                    if valid { self.checkerValid.insert(lw) } else { self.guessCache[lw] = guesses }
+                    if self.guessCache.count > 200 { self.guessCache = [lw: guesses] }
                 }
                 guard showBar else { return }
+                let fix = self.correction(for: w)
                 var cands: [String] = []
-                if let f = self.correction(for: w) { cands.append(f) }
-                if let full { cands.append(full) }
-                cands += guesses + completions
-                var seen = Set<String>([w.lowercased()])
+                if let fix { cands.append(fix) }
+                cands += comps
+                if fix == nil && !valid { cands += guesses.prefix(2) }
+                var seen = Set<String>([lw])
                 let unique = cands.map { self.matchCase($0, like: w) }.filter { seen.insert($0.lowercased()).inserted }
                 self.barItems = [w] + Array(unique.prefix(2))
                 while self.barItems.count < 3 { self.barItems.append("") }
-                let f = self.correction(for: w)
-                self.bar.set(self.barItems, literal: true, highlight: f != nil && f != w ? 1 : nil)
+                self.bar.set(self.barItems, literal: true, highlight: fix != nil && fix != w ? 1 : nil)
             }
         }
         suggWork = work
-        suggQueue.asyncAfter(deadline: .now() + 0.03, execute: work)
+        suggQueue.asyncAfter(deadline: .now() + 0.09, execute: work)
     }
 
     private func pickSuggestion(_ i: Int) {
@@ -741,6 +816,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
         let w = currentWord()
         let proxy = textDocumentProxy
         if bar.literal && i == 0 {
+            if !isKnown(w.lowercased()) { learn(w) }
             proxy.insertText(" ")
         } else {
             for _ in 0..<w.count { proxy.deleteBackward() }
@@ -934,6 +1010,7 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     }
 
     private func updateEntry() {
+        priorCache = nil
         switch entry {
         case .search:
             let found = EmojiData.shared.search(entryText).map { $0.skins == nil ? $0.e : EmojiMemory.skin(for: $0.e) }

@@ -98,7 +98,6 @@ final class SettingsPanel: UIView {
         section("Keyboard")
         group([
             switchRow("Autocorrect", t.autocorrect) { v in self.changed { $0.theme.autocorrect = v } },
-            switchRow("Inline predictions", t.inline) { v in self.changed { $0.theme.inline = v } },
             switchRow("Suggestions bar", kb.sugg) { v in self.changed { $0.kb.sugg = v } },
             switchRow("Key popups", t.popups) { v in self.changed { $0.theme.popups = v } },
             switchRow("Key sounds", t.sound) { v in self.changed { $0.theme.sound = v } },
