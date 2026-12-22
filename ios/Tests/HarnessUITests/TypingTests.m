@@ -105,6 +105,39 @@
     [self inApp:@"thanks for your help today i really think this is the best keyboard" every:@"0" hold:@"0" scatter:@"0"
         want:@"Thanks for your help today I really think this is the best keyboard" named:@"slide to type, whole sentence"];
 }
+/// The installed keyboard, in its own process, with real touches that overlap
+- (void)realKeyboard:(int)variant every:(double)every hold:(double)hold {
+    [self.app terminate];
+    self.app = [XCUIApplication new];
+    self.app.launchEnvironment = @{@"REAL": [NSString stringWithFormat:@"%d", variant]};
+    [self.app launch];
+    NSString *t = @"";
+    for (int i = 0; i < 40 && ![t containsString:@"<END>"]; i++) t = [self text];
+    if (![t containsString:@"<UP>"]) { [self shot:@"real-none"]; NSLog(@"RESULT TRACE real keyboard didn't open. modes: %@ text: %@", self.app.staticTexts[@"map"].value, t); return; }
+    NSString *json = [[t componentsSeparatedByString:@"<UP>"][0] componentsSeparatedByString:@"<MAP>"][1];
+    self.map = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    if (every > 0.19) NSLog(@"RESULT TRACE real views %d %@", variant, [[t componentsSeparatedByString:@"<UP>"][1] componentsSeparatedByString:@"<END>"][0]);
+    [self shot:@"real"];
+    NSUInteger from = t.length;
+    NSString *s = @"this is me typing fast on the notes app ";
+    XCSynthesizedEventRecord *r = [self record];
+    double at = 0.05;
+    for (NSUInteger i = 0; i < s.length; i++) {
+        NSString *c = [s substringWithRange:NSMakeRange(i, 1)];
+        XCPointerEventPath *f = [self down:[self at:[c isEqual:@" "] ? @"space" : c] at:at];
+        [f liftUpAtOffset:at + hold]; [r addPointerEventPath:f];
+        at += every;
+    }
+    [self play:r];
+    for (int i = 0; i < 24 && ![t containsString:@"<LOG>"]; i++) t = [self text];
+    NSArray *p = [[t substringFromIndex:MIN(from, t.length)] componentsSeparatedByString:@"<LOG>"];
+    NSLog(@"RESULT TRACE real variant %d every %.3f hold %.3f got: %@", variant, every, hold, p[0]);
+    if (p.count > 1) { NSString *l = p[1]; for (NSUInteger i = 0; i < l.length; i += 700) NSLog(@"RESULT TRACE reallog %d %.3f #%02d %@", variant, every, (int)(i / 700), [l substringWithRange:NSMakeRange(i, MIN(700, l.length - i))]); }
+}
+- (void)testRealKeyboard {
+    [self realKeyboard:0 every:0.2 hold:0.06];
+    for (int v = 0; v < 4; v++) [self realKeyboard:v every:0.09 hold:0.13];
+}
 - (void)testRobotItself {
     CGPoint c = CGPointMake(200, 330);
     XCSynthesizedEventRecord *r = [self record];

@@ -46,10 +46,11 @@ private final class RawTouches: UIGestureRecognizer {
         delaysTouchesBegan = false
         delaysTouchesEnded = false
     }
-    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent) { keys?.down(t, raw: true) }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent) { log(t, "+"); keys?.down(t, raw: true) }
     override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent) { keys?.move(t, e) }
-    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent) { keys?.up(t, e) }
-    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent) { keys?.cancel(t) }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent) { log(t, "-"); keys?.up(t, e) }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent) { log(t, "x"); keys?.cancel(t) }
+    private func log(_ t: Set<UITouch>, _ w: Character) { if let keys { t.forEach { TouchLog.add($0, in: keys, from: "r", w) } } }
     override func canPrevent(_ g: UIGestureRecognizer) -> Bool { false }
     override func canBePrevented(by g: UIGestureRecognizer) -> Bool { false }
 }
@@ -158,6 +159,11 @@ final class KeysView: UIView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    #if EXT
+    /// Test only: 1 = no gesture reader, 2 = leave the system's gestures alone, 3 = both
+    var variant = 0 { didSet { if variant == 1 || variant == 3 { gestureRecognizers?.forEach(removeGestureRecognizer) } } }
+    #endif
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         undelaySystemTouches()
@@ -165,6 +171,9 @@ final class KeysView: UIView {
 
     /// The system's own gesture gate on the keyboard window also holds touches back; tell it not to
     func undelaySystemTouches() {
+        #if EXT
+        if variant == 2 || variant == 3 { return }
+        #endif
         var v: UIView? = self
         while let cur = v {
             cur.gestureRecognizers?.forEach {
@@ -321,6 +330,7 @@ final class KeysView: UIView {
     // Touches arrive through RawTouches. These are the fallback for any it doesn't get.
     private var rawSeen = Set<ObjectIdentifier>()
     override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) {
+        t.forEach { TouchLog.add($0, in: self, from: "v", "+") }
         let late = t.filter { !rawSeen.contains(ObjectIdentifier($0)) }
         if !late.isEmpty { down(late, raw: false) }
     }
@@ -329,10 +339,12 @@ final class KeysView: UIView {
         if !mine.isEmpty { move(mine, e) }
     }
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) {
+        t.forEach { TouchLog.add($0, in: self, from: "v", "-") }
         let mine = t.filter { rawSeen.remove(ObjectIdentifier($0)) == nil }
         if !mine.isEmpty { up(mine, e) }
     }
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) {
+        t.forEach { TouchLog.add($0, in: self, from: "v", "x") }
         // The view's copy of a touch can be cancelled while the finger is still down and still being read above
         let mine = t.filter { !rawSeen.contains(ObjectIdentifier($0)) }
         if !mine.isEmpty { cancel(mine) }
@@ -634,10 +646,10 @@ final class KeysView: UIView {
         switch tr.key.kind {
         case .char(let s):
             if tr.accent, let a = accent { delegate?.keysChar(a.choice, tap: a.choice.lowercased() == s ? tr.tap : nil) }
-            else { delegate?.keysChar(display(s), tap: tr.tap) }
+            else { TouchLog.note(display(s)); delegate?.keysChar(display(s), tap: tr.tap) }
             for m in tracks.values where m.isMod && m !== tr { m.typed = true }
         // Held a little too long without moving the cursor is still a space
-        case .space: if !tr.trackpad || (!tr.padMoved && tr.held < 0.7) { delegate?.keysSpace() }
+        case .space: if !tr.trackpad || (!tr.padMoved && tr.held < 0.7) { TouchLog.note("space"); delegate?.keysSpace() }
         case .ret: delegate?.keysReturn()
         case .emoji:
             if tr.hand, let a = accent { finish(tr); delegate?.keysHand(["left", "off", "right"][a.selected]); return }
@@ -677,6 +689,7 @@ final class KeysView: UIView {
         #if HARNESS
         Self.lastPath += " [\(tr.path.count)] " + pts.map { String(format: "%.1f,%.1f", $0.x, $0.y) }.joined(separator: " ")
         #endif
+        TouchLog.note("slide")
         delegate?.keysSwipe(pts)
     }
 

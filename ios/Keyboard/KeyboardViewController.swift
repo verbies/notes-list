@@ -120,6 +120,29 @@ final class KeyboardViewController: UIInputViewController, KeysViewDelegate, Emo
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+        #if EXT
+        keysView.variant = (textDocumentProxy.returnKeyType ?? .default).rawValue
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
+            // The test app can't see inside the real keyboard, so the keyboard types out where its keys are
+            var m: [String: [Double]] = [:]
+            for d in keysView.keys {
+                let w = keysView.window
+                let f = w.map { $0.convert(keysView.convert(d.frame, to: nil), to: $0.screen.coordinateSpace) } ?? .zero
+                if case .char(let s) = d.kind { m[s] = [f.midX, f.midY] } else if d.kind == .space { m["space"] = [f.midX, f.midY] }
+            }
+            var up: [String] = []
+            var v: UIView? = keysView
+            while let c = v { up.append("\(type(of: c)) multi=\(c.isMultipleTouchEnabled) excl=\(c.isExclusiveTouch) [\((c.gestureRecognizers ?? []).map { "\(type(of: $0)) began=\($0.delaysTouchesBegan) ended=\($0.delaysTouchesEnded) cancels=\($0.cancelsTouchesInView)" }.joined(separator: ", "))]"); v = c.superview }
+            let j = (try? JSONSerialization.data(withJSONObject: m)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            textDocumentProxy.insertText("<MAP>\(j)<UP>\(up.joined(separator: " > "))<END>")
+            TouchLog.clear()
+            Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                guard let self, let l = TouchLog.entries.last, CACurrentMediaTime() - l.at > 2 else { return }
+                self.textDocumentProxy.insertText("<LOG>" + TouchLog.text() + "<END>")
+                TouchLog.clear()
+            }
+        }
+        #endif
         keysView.undelaySystemTouches()
         writeStatus()
     }

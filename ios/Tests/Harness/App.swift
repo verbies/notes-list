@@ -11,12 +11,22 @@ final class Field: UITextView {
     }
 }
 
+/// A text view that asks iOS for the installed keyboard extension
+final class RealField: UITextView {
+    override var textInputMode: UITextInputMode? {
+        UITextInputMode.activeInputModes.first { ("\($0.value(forKey: "identifier") ?? "")").contains("kbtest") } ?? super.textInputMode
+    }
+    override var textInputContextIdentifier: String? { "real" }
+}
+
 /// Counts touches and does nothing else, to check the test robot itself
 final class Control: UIView {
     var count = 0
     override init(frame: CGRect) { super.init(frame: frame); isMultipleTouchEnabled = true; backgroundColor = .darkGray }
     required init?(coder: NSCoder) { fatalError() }
-    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { count += t.count }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { count += t.count; t.forEach { TouchLog.add($0, in: self, from: "v", "+") } }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) { t.forEach { TouchLog.add($0, in: self, from: "v", "-") } }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { t.forEach { TouchLog.add($0, in: self, from: "v", "x") } }
 }
 
 /// Touches made inside the app, for overlapping fingers
@@ -86,6 +96,7 @@ final class Typist {
 
 final class Root: UIViewController {
     let field = Field(), map = UILabel(), logLabel = UILabel(), control = Control()
+    let real = RealField()
     var typist: Typist?
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -108,8 +119,17 @@ final class Root: UIViewController {
         view.addSubview(control)
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.publish() }
     }
-    override func viewDidAppear(_ a: Bool) { super.viewDidAppear(a); field.becomeFirstResponder()
+    override func viewDidAppear(_ a: Bool) { super.viewDidAppear(a)
         let env = ProcessInfo.processInfo.environment
+        if let v = env["REAL"] {
+            real.frame = field.frame; real.font = field.font; real.autocorrectionType = .no
+            real.returnKeyType = UIReturnKeyType(rawValue: Int(v) ?? 0) ?? .default
+            field.isHidden = true
+            view.addSubview(real)
+            real.becomeFirstResponder()
+            return
+        }
+        field.becomeFirstResponder()
         guard let text = env["TYPE"] else { return }
         wait(text, Double(env["EVERY"] ?? "") ?? 0.1, Double(env["HOLD"] ?? "") ?? 0.1, Double(env["SCATTER"] ?? "") ?? 0)
     }
@@ -127,6 +147,11 @@ final class Root: UIViewController {
 
     /// Where every key is on screen right now
     private func publish() {
+        if real.superview != nil {
+            map.accessibilityLabel = real.text
+            map.accessibilityValue = UITextInputMode.activeInputModes.map { "\($0.value(forKey: "identifier") ?? "")" }.joined(separator: " ")
+            return
+        }
         guard let k = keysView(in: field.kb.view) else { return }
         var m: [String: [Double]] = [:]
         for d in k.keys {
@@ -142,7 +167,7 @@ final class Root: UIViewController {
         m["pressed"] = [Double(KeysView.pressed), Double(KeysView.recovered), WordModel.shared.ready ? 1 : 0]
         if let j = try? JSONSerialization.data(withJSONObject: m) { map.accessibilityValue = String(decoding: j, as: UTF8.self) }
         map.accessibilityLabel = field.text
-        logLabel.accessibilityLabel = "control \(control.count)\(KeysView.lastPath)\(finished ? " finished" : "")"
+        logLabel.accessibilityLabel = "control \(control.count) \(control.count > 0 ? TouchLog.text() : "")\(KeysView.lastPath)\(finished ? " finished" : "")"
     }
     private func keysView(in v: UIView) -> KeysView? { (v as? KeysView) ?? v.subviews.lazy.compactMap { self.keysView(in: $0) }.first }
 }
