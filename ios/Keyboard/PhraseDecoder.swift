@@ -75,7 +75,7 @@ extension WordModel {
                         let lm = p.lm + logP(p.lo, prev: p.last < 0 ? nil : p.last)
                         if i == n {
                             let all = (0..<p.count).map { words[Int(p.done[$0])] } + [words[p.lo]]
-                            finals.append(Phrase(text: all.joined(separator: " "), words: all.count, score: lm - p.cost, cost: p.cost, wrong: p.wrong))
+                            finals.append(Phrase(text: all.joined(separator: " "), words: all.count, score: lm - p.cost * 1.25, cost: p.cost, wrong: p.wrong))
                         } else if p.count < 3 {
                             var d = p.done; d[p.count] = Int32(p.lo)
                             var q = Path(lo: 0, hi: words.count, depth: 0, cost: p.cost + 1.3, wrong: p.wrong + 0.35, lm: lm, rank: 0, last: p.lo, done: d, count: p.count + 1)
@@ -157,9 +157,10 @@ extension WordModel {
         if w.count < 3 { return correction(for: typed, taps: taps, prev: prev, isReal: isReal) }
         if let f = Self.misspellings[w] { return f }
         let own = count(w)
-        guard own < 1500, !protectedLower.contains(w) else { return nil }
+        guard own < 1500, !protectedLower.contains(w), Set(w).count > 2 else { return nil }       // ("hahah")
         let t = taps.count == w.count ? taps : Self.centerTaps(w)
-        let g = phrases(t, prev: prev, limit: 6)
+        // However common a word is, it can only be so far from where you tapped
+        let g = phrases(t, prev: prev, limit: 8).filter { $0.cost <= 3 + 0.75 * Double(w.count) }
         guard let best = g.first(where: { $0.text != w }) else { return nil }
         guard 1 - best.wrong / Double(max(w.count, best.text.count)) >= match else { return nil }
         // "heyy", "sooo": a letter held on to on purpose
@@ -167,10 +168,10 @@ extension WordModel {
         if l[l.count - 1] == l[l.count - 2], w.hasPrefix(best.text) { return nil }
         let literal = zip(t, w).reduce(0.0) { s, p in KeyGrid.index(p.1).map { s + Self.tapCosts(p.0)[$0] } ?? s }
         // As if what you typed were a word we've never heard of; longer runs are less and less likely to be one
-        let unknown = -(14 + 0.9 * Double(w.count)) - literal
+        let unknown = -(14 + 1.05 * Double(w.count)) - literal
         let next = g.first { $0.text != best.text && $0.text != w }
         guard best.score > unknown, best.words > 1 && (next?.words ?? 1) > 1 || best.score - (next?.score ?? -.infinity) >= 0.2 else { return nil }
-        if own > 0 { guard best.score - (log(own / total) - literal) >= 5, !isReal(typed) else { return nil } }
+        if own > 0 { guard best.score - (log(own / total) - literal) >= (best.words > 1 ? 1 : 5), !isReal(typed) else { return nil } }
         return best.text
     }
 }
